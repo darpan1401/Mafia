@@ -1,11 +1,27 @@
 <template id="app">
   <main data-bind="layout">
     <header data-show="home">
+      <button
+        class="plain rules-open home-rules"
+        data-action="openRules"
+        aria-label="How to play"
+        title="How to play"
+      >
+        ?
+      </button>
       <h1 class="brand" aria-label="Mafia"></h1>
       <label>MIDNIGHT　 •　 SOCIAL DEDUCTION</label>
     </header>
     <div class="spread toolbar" data-show="playing">
       <h2 class="brand compact" aria-label="Mafia"></h2>
+      <button
+        class="plain rules-open"
+        data-action="openRules"
+        aria-label="How to play"
+        title="How to play"
+      >
+        ?
+      </button>
       <button data-show="sound" class="plain sound-toggle" data-action="sound">
         <slot name="sound"></slot>
       </button>
@@ -45,7 +61,22 @@
         <slot name="fullscreen"></slot>
       </button>
     </div>
-    <slot name="rules"></slot>
+    <div
+      class="rules-modal"
+      data-show="rulesOpen"
+      role="dialog"
+      aria-modal="true"
+      aria-label="How to play"
+    >
+      <button
+        class="plain rules-close"
+        data-action="closeRules"
+        aria-label="Close rules"
+      >
+        ×
+      </button>
+      <slot name="rules"></slot>
+    </div>
   </main>
 </template>
 <template id="home">

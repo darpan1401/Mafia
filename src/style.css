@@ -202,6 +202,50 @@ summary,
 .toolbar {
   gap: 4px;
 }
+.rules-open {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border: 1px solid #7a4d4c;
+  border-radius: 50%;
+  color: #f4d49d;
+  font-weight: 700;
+}
+.home-rules {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+}
+.rules-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: #08060bd9;
+  backdrop-filter: blur(8px);
+}
+.rules-modal > details {
+  position: relative;
+  width: min(680px, 100%);
+  max-height: min(82dvh, 760px);
+  overflow: auto;
+  padding: 22px;
+}
+.rules-modal .rules-close {
+  position: absolute;
+  top: max(18px, calc((100dvh - min(82dvh, 760px)) / 2 + 8px));
+  right: max(18px, calc((100vw - min(680px, 100vw)) / 2 + 8px));
+  z-index: 1;
+  font-size: 24px;
+}
+.rules-modal details > summary {
+  padding-right: 46px;
+}
 .toolbar .plain {
   font-size: 14px;
 }

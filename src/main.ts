@@ -13,6 +13,7 @@ function App() {
   const fullscreen = display.expanded ? "Exit full screen" : "Full screen";
 
   const [state, update] = useState<State>({});
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [name, setName] = useState(get("name") || "");
   const patch = (x: State) => update((s) => ({ ...s, ...x }));
   const [net] = useState(() => session(patch));
@@ -97,16 +98,19 @@ function App() {
       playing: table || pair,
       error,
       disconnected: table && !pair && status === "Disconnected",
+      rulesOpen,
     },
     slots: {
       fullscreen,
       sound: effects.enabled ? "Sound on" : "Sound off",
       error,
       screen,
-      rules: !pair && rules(),
+      rules: rulesOpen && rules(),
     },
     actions: {
       sound: effects.toggle,
+      openRules: () => setRulesOpen(true),
+      closeRules: () => setRulesOpen(false),
       expand: () => run(display.toggle),
       endRoom: () => {
         if (

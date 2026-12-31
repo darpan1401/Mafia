@@ -27,6 +27,10 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   const cdp = await p.context().newCDPSession(p);
   await p.goto(site);
+  await p.getByRole("button", { name: "How to play" }).click();
+  await p.getByRole("dialog", { name: "How to play" }).waitFor();
+  await p.getByRole("button", { name: "Close rules" }).click();
+  assert.equal(await p.getByRole("dialog").count(), 0);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   const manifest = await cdp.send("Page.getAppManifest");
   assert.deepEqual(manifest.errors, []);
