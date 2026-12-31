@@ -229,7 +229,7 @@ summary,
   background: #08060bd9;
   backdrop-filter: blur(8px);
 }
-.rules-modal > details {
+.rules-modal > .rules-content {
   position: relative;
   width: min(1100px, 92vw);
   min-height: 74dvh;
@@ -245,9 +245,6 @@ summary,
   right: max(18px, calc((100vw - min(1100px, 92vw)) / 2 + 12px));
   z-index: 1;
   font-size: 24px;
-}
-.rules-modal details > summary {
-  padding-right: 46px;
 }
 .toolbar .plain {
   font-size: 14px;

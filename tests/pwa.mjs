@@ -29,7 +29,7 @@ try {
   await p.goto(site);
   const rules = p.getByRole("dialog", { name: "How to play" });
   await rules.waitFor();
-  const box = await p.locator(".rules-modal > details").boundingBox();
+  const box = await p.locator(".rules-modal > .rules-content").boundingBox();
   assert.ok(box.width >= 0.8 * 390 && box.height >= 0.7 * 844);
   await p.getByRole("button", { name: "Close rules" }).click();
   assert.equal(await p.getByRole("dialog").count(), 0);
