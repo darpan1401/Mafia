@@ -1,0 +1,65 @@
+<template id="app">
+  <main>
+    <header data-show="home">
+      <h1 class="brand" aria-label="The Traitors"></h1>
+      <label>✦　A game of hidden loyalties　✦</label>
+    </header>
+    <div class="spread" data-show="playing">
+      <h2 class="brand compact" aria-label="The Traitors"></h2>
+      <button class="plain" data-show="host" data-action="endRoom">
+        End room
+      </button>
+      <button class="plain" data-action="exit">Exit</button>
+    </div>
+    <div role="alert" data-show="error" data-action="dismiss">
+      <slot name="error"></slot>　×
+    </div>
+    <section data-show="disconnected">
+      <button data-action="reconnect">Reconnect online</button>
+      <button class="sub" data-action="scan">Pair offline</button>
+    </section>
+    <slot name="screen"></slot>
+    <slot name="rules"></slot>
+  </main>
+</template>
+<template id="home">
+  <section>
+    <h2 data-show="linked">Room <slot name="room"></slot></h2>
+    <label>Your name</label>
+    <slot name="name"></slot>
+    <label data-show="manual">Room code</label>
+    <input
+      data-show="manual"
+      data-bind="code"
+      aria-label="Room code"
+      inputmode="numeric"
+      placeholder="6 digits"
+      maxlength="6"
+    />
+    <button data-show="join" data-bind="join" data-action="join">
+      <slot name="door"></slot><slot name="joinText"></slot>
+    </button>
+    <button data-show="join" class="sub" data-action="back">Back</button>
+    <button data-show="menu" data-action="host">
+      <slot name="crown"></slot>Host a game
+    </button>
+    <div data-show="menu" class="split">
+      <button class="sub" data-action="open">
+        <slot name="door"></slot>Join code
+      </button>
+      <button class="sub" data-action="scan">
+        <slot name="scan"></slot>Pair offline
+      </button>
+    </div>
+    <button data-show="resume" class="sub" data-action="resume">
+      Resume host room
+    </button>
+    <small class="center"><slot name="hint"></slot></small>
+  </section>
+  <small data-show="file" class="center"
+    >File mode • Share Moonfort.html or the full extracted PWA folder.</small
+  >
+  <button data-show="install" class="sub" data-action="install">
+    Install The Traitors
+  </button>
+</template>

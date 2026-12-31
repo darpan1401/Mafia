@@ -1,0 +1,84 @@
+<template id="table">
+  <div class="spread">
+    <label><slot name="name"></slot> • <slot name="code"></slot></label>
+    <span><slot name="round"></slot></span>
+  </div>
+  <slot name="lobby"></slot>
+  <section data-show="started">
+    <div class="spread">
+      <label>Fort vault</label><b><slot name="bank"></slot></b>
+    </div>
+    <progress data-bind="vault"></progress>
+    <small><slot name="deck"></slot></small>
+    <details data-show="role">
+      <summary><slot name="peek"></slot></summary>
+      <h2><slot name="role"></slot></h2>
+      <p data-show="team">Team • <slot name="team"></slot></p>
+    </details>
+  </section>
+  <section data-show="final">
+    <label>Game over</label>
+    <h2><slot name="winner"></slot> win</h2>
+    <p><slot name="reason"></slot></p>
+    <button data-show="host" data-action="reset">Play again</button>
+  </section>
+  <section data-show="turn">
+    <label><slot name="turn"></slot></label>
+    <div class="event" data-show="event">
+      <label>✦ Public event ✦</label>
+      <h2><slot name="event"></slot></h2>
+      <p><slot name="effect"></slot></p>
+    </div>
+    <h2 data-show="prompt"><slot name="prompt"></slot></h2>
+    <button data-show="draw" data-action="draw">
+      <slot name="draw"></slot>
+    </button>
+    <slot name="hand"></slot>
+  </section>
+  <slot name="vote"></slot>
+  <section data-show="watch"><slot name="watch"></slot></section>
+  <details open data-show="started">
+    <summary>Table news</summary>
+    <slot name="log"></slot>
+  </details>
+  <section>
+    <label>Players • <slot name="count"></slot></label>
+    <slot name="players"></slot>
+    <p data-show="empty">Share an invite to fill the seats.</p>
+  </section>
+  <details data-show="reconnect">
+    <summary>Reconnect a player</summary>
+    <slot name="invite"></slot>
+  </details>
+  <button data-show="end" class="sub" data-action="end">Return to lobby</button>
+</template>
+<template id="person">
+  <div class="person">
+    <div class="spread">
+      <span><i data-bind="dot"></i><slot name="name"></slot></span>
+      <button class="small sub" data-show="remove" data-action="remove">
+        Remove
+      </button>
+      <small data-show="status"><slot name="status"></slot></small>
+    </div>
+    <small data-show="private"><slot name="hand"></slot></small>
+  </div>
+</template>
+<template id="news"
+  ><p><slot name="text"></slot></p
+></template>
+<template id="ballot">
+  <section>
+    <h2><slot name="title"></slot></h2>
+    <p><slot name="instructions"></slot></p>
+    <small data-show="tally"><slot name="tally"></slot> ballots received</small>
+    <slot name="options"></slot>
+    <small data-show="waiting">Waiting for results…</small>
+    <button class="sub" data-show="host" data-action="close">
+      Close voting early
+    </button>
+  </section>
+</template>
+<template id="vote"
+  ><button class="sub" data-action="vote"><slot name="name"></slot></button
+></template>

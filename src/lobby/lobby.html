@@ -1,0 +1,35 @@
+<template id="lobby">
+  <small data-show="host"
+    >Host • <slot name="name"></slot>　 Keep this screen private.</small
+  >
+  <slot name="invite"></slot>
+  <section data-show="guest">
+    <h2>In the courtyard</h2>
+    <p>Waiting for the host to deal…</p>
+  </section>
+  <section>
+    <label>Secret roles</label>
+    <div class="spread">
+      <button
+        data-show="host"
+        data-bind="less"
+        data-action="less"
+        class="small sub"
+      >
+        −
+      </button>
+      <b><slot name="roles"></slot></b>
+      <button
+        data-show="host"
+        data-bind="more"
+        data-action="more"
+        class="small sub"
+      >
+        +
+      </button>
+    </div>
+    <button data-show="host" data-bind="start" data-action="start">
+      <slot name="start"></slot>
+    </button>
+  </section>
+</template>

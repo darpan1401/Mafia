@@ -1,0 +1,11 @@
+node_modules/
+public/
+Moonfort.html
+*.zip
+.netlify/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 434 286" width="434" height="286" role="img" aria-label="The Traitors">
+ <defs>
+  <radialGradient id="wine"><stop stop-color="#900337"/><stop offset="1" stop-color="#80002e"/></radialGradient>
+  <linearGradient id="gold" x2="0.12" y2="1"><stop stop-color="#ff8510"/><stop offset=".5" stop-color="#ff7309"/><stop offset="1" stop-color="#ff6710"/></linearGradient>
+  <path id="rays" d="M229 9V39M233 9L232 39M237 9L235 39M241 9L238 39M245 9L241 39M249 10L244 40M253 11L247 41M257 12L250 41" fill="none" stroke="#b50b42" stroke-width=".52"/>
+  <g id="star" transform="translate(0 -32)">
+   <path d="M229 -16l2 5 5-2-3 5 5 2-6 1 1 5-4-4-4 4 1-5-5-1 5-2-3-5 5 2Z"/>
+   <circle cx="229" cy="-7" r="16" fill="none" stroke="#bf1249" stroke-width=".6"/>
+   <path d="M214-14l-4 7 3 9 4-8zM209 8l1 7" stroke="#bd1247" fill="none"/>
+  </g>
+  <g id="sector">
+   <use xlink:href="#rays"/><use xlink:href="#rays" transform="rotate(11.25 229 148)"/>
+   <use xlink:href="#rays" transform="rotate(22.5 229 148)"/><use xlink:href="#rays" transform="rotate(33.75 229 148)"/>
+   <use xlink:href="#star"/><use xlink:href="#star" transform="rotate(11.25 229 148)"/>
+   <use xlink:href="#star" transform="rotate(22.5 229 148)"/><use xlink:href="#star" transform="rotate(33.75 229 148)"/>
+   <path d="M229 15L244 121 229 148 213 121Z" fill="#b61546"/>
+   <path d="M229 15V148L244 121Z" fill="#840131"/>
+   <circle cx="229" cy="4" r="13" stroke="#9b063d" fill="#77002b" stroke-width="3"/>
+   <circle cx="229" cy="4" r="9" fill="#9f093d"/>
+  </g>
+  <g id="letters" fill-rule="evenodd">
+   <path d="M151 27L196 23V37L181 38V121L167 107V39L151 41Z"/>
+   <path d="M202 38L217 37L216 63L240 61V21L254 19L253 92L239 94L240 72L216 75L215 184L202 199Z"/>
+   <path d="M260 34L310 30L309 43L280 45V56L306 53L305 66L280 68V78L308 75L307 87L265 91L266 43Z"/>
+   <path d="M30 127L76 123L77 136L61 138L65 227L49 214L46 139L30 141Z"/>
+   <path d="M79 138L105 135Q131 132 132 154Q133 166 123 173L135 190L119 192L111 178L100 179L101 210L86 225L85 146ZM99 149L100 167L110 166Q120 165 118 156Q118 147 107 148Z"/>
+   <path d="M139 190L157 136L156 131L174 129L196 184L181 186L176 174L157 176L153 188ZM161 164L173 163L166 147Z"/>
+   <path d="M223 109L267 105L266 118L251 120V194L237 181V121L223 122Z"/>
+   <path d="M293 118C330 116 327 171 289 174C253 176 254 121 293 118ZM292 130C272 131 270 164 290 162C310 160 312 128 292 130Z"/>
+   <path d="M322 115L348 112Q369 110 369 129Q369 141 360 148L370 165L355 167L349 153L339 154L338 183L325 198L327 124ZM340 125L340 142L348 141Q357 140 356 132Q356 123 347 124Z"/>
+   <path d="M422 112L419 125Q409 117 397 121C389 123 389 130 397 130L406 130C428 129 423 158 400 162Q383 164 375 158L379 147Q388 153 400 150C407 148 408 140 400 141L392 141C369 143 373 111 399 108Q412 106 422 112Z"/>
+   <path d="M182 276Q187 219 226 187Q278 225 266 269L243 262L263 265Q254 230 226 206Q195 235 185 273L202 267Z"/>
+   <path d="M224 231Q229 229 232 233L241 230Q247 229 242 239L239 249Q235 259 228 259Q224 259 225 256L232 254L234 251L226 253L225 250L234 247L235 244L228 246Q223 246 225 241L230 240Q222 239 224 231Z"/>
+  </g>
+ </defs>
+ <rect width="434" height="286" fill="url(#wine)"/>
+ <g transform="rotate(-7 229 148)" opacity=".76" fill="#bb0d45">
+  <g fill="none" stroke="#af0e43">
+   <circle cx="229" cy="148" r="216"/><circle cx="229" cy="148" r="204" stroke-width="11" stroke-dasharray="15 8"/>
+   <circle cx="229" cy="148" r="199"/><circle cx="229" cy="148" r="170"/>
+   <circle cx="229" cy="148" r="151" stroke-width="11" stroke-dasharray="6 1"/>
+   <circle cx="229" cy="148" r="144" stroke-width="3"/>
+   <circle cx="229" cy="148" r="100" stroke-width="7" stroke-dasharray="5 1"/>
+   <circle cx="229" cy="148" r="96"/><circle cx="229" cy="148" r="35" stroke-width="4"/>
+   <circle cx="229" cy="148" r="22"/>
+  </g>
+  <use xlink:href="#sector"/><use xlink:href="#sector" transform="rotate(45 229 148)"/>
+  <use xlink:href="#sector" transform="rotate(90 229 148)"/><use xlink:href="#sector" transform="rotate(135 229 148)"/>
+  <use xlink:href="#sector" transform="rotate(180 229 148)"/><use xlink:href="#sector" transform="rotate(225 229 148)"/>
+  <use xlink:href="#sector" transform="rotate(270 229 148)"/><use xlink:href="#sector" transform="rotate(315 229 148)"/>
+ </g>
+ <use xlink:href="#letters" fill="#590023" stroke="#650025" stroke-width="2.5" x="-2" y="3"/>
+ <use xlink:href="#letters" fill="#ab2421" x="-1" y="1"/>
+ <use xlink:href="#letters" fill="#ffcb1c" y="-1.3"/>
+ <use xlink:href="#letters" fill="url(#gold)"/>
+</svg>

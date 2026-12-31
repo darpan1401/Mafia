@@ -1,0 +1,46 @@
+.hand {
+  display: grid;
+}
+.hand {
+  grid-template-columns: repeat(auto-fit, minmax(20%, 1fr));
+  gap: 6px;
+}
+.card {
+  background: radial-gradient(ellipse at top, #614286, #292047);
+  color: #f5dfff;
+  border: 1px solid #9470c3;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 1px;
+  min-height: 114px;
+  font: 12px Royal;
+  box-shadow: inset 0 0 0 3px #15142970;
+}
+.card span {
+  font: 11px DM;
+  letter-spacing: 0.08em;
+}
+.card svg {
+  width: 32px;
+  height: 32px;
+}
+.silver,
+.gold,
+.ruby {
+  background: radial-gradient(ellipse at top, #915331, #372130);
+  border-color: #df9d60;
+  color: #ffe2a4;
+}
+.silver {
+  filter: saturate(0.2);
+}
+.ruby {
+  background: linear-gradient(#933952, #461e39);
+}
+.selected {
+  outline: 2px solid #fff;
+  transform: translateY(-4px);
+}

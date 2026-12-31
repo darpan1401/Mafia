@@ -1,0 +1,36 @@
+<template id="rules"
+  ><details>
+    <summary><slot name="book"></slot> How to play</summary>
+    <p>
+      Host room link share kare. Players link kholkar naam daalein aur Join room
+      dabayein. Offline pairing ke liye same Wi-Fi use karo. Host moderator hai,
+      player nahi. Host ki screen secret rakho. Host tab open aur awake rakho.
+    </p>
+    <p>
+      <b>Civilians</b> • Vault bharo ya saare traitors ko vote out karo.
+      <b>Traitors</b> • Vault rok kar civilians ki ginti ke barabar aa jao.
+      Traitors apni team dekh sakte hain.
+    </p>
+    <p>
+      Har round sabki ek turn, random order. 3 cards milte hain. Ek draw karo,
+      phir 4 mein se ek play karo ya face down discard karo. Event sabko
+      dikhega, phir dobara draw hoga. Discards reshuffle automatically.
+    </p>
+    <slot name="cards"></slot>
+    <p>
+      Round ke baad discuss karo. Council mein sab secret vote do. Highest votes
+      wala out. Tie hua toh koi out nahi. Night mein traitors civilians par
+      secret vote karte hain. Same tie rule. Ward aur Echo ek round ke liye
+      hain, stack nahi hote.
+    </p>
+    <p>
+      Out players sirf dekhen. Missing player? Host turn handle kar sakta hai
+      aur current votes par ballot close kar sakta hai. Reload par same browser
+      se reconnect karo.
+    </p>
+  </details></template
+>
+<template id="rule"
+  ><p>
+    <b><slot name="name"></slot></b> • <slot name="description"></slot></p
+></template>

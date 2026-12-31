@@ -1,0 +1,58 @@
+<template id="pair">
+  <section>
+    <h2><slot name="title"></slot></h2>
+    <slot name="scanner"></slot>
+    <slot name="qr"></slot>
+    <button data-show="reply" data-action="scan">
+      <slot name="icon"></slot>Scan player reply
+    </button>
+    <p data-show="wait">Keep this open until connected.</p>
+    <p data-show="preparing">Preparing…</p>
+    <small
+      >Same Wi-Fi • No internet needed. If pairing stalls, cancel and retry both
+      scans.</small
+    >
+    <button class="sub" data-action="cancel">Cancel pairing</button>
+  </section>
+</template>
+<template id="scanner">
+  <video muted playsinline data-bind="camera"></video>
+  <small><slot name="message"></slot></small>
+  <input type="file" accept="image/*" data-bind="photo" />
+</template>
+<template id="invite">
+  <section>
+    <div class="spread">
+      <label>Room code</label
+      ><strong class="code"><slot name="code"></slot></strong>
+    </div>
+
+    <input data-show="share" data-bind="link" aria-label="Room link" />
+    <button data-show="share" data-action="share">Share room link</button>
+    <button data-show="share" class="sub" data-action="copy">Copy link</button>
+    <small data-show="share"
+      >Send this link to your players. Keep this tab open. End room expires the
+      invite.</small
+    >
+    <details data-show="share">
+      <summary>Show invite QR</summary>
+      <slot name="qr"></slot>
+    </details>
+    <p data-show="codeOnly">Players can join with this code.</p>
+    <button
+      data-show="offline"
+      class="sub"
+      data-action="enable"
+      data-bind="enable"
+    >
+      <slot name="enableText"></slot>
+    </button>
+    <button class="sub" data-action="offer">
+      <slot name="scan"></slot>Pair offline
+    </button>
+    <small data-show="file"
+      >File mode • Share the game files first. A hosted PWA also supports
+      clickable invites.</small
+    >
+  </section>
+</template>
