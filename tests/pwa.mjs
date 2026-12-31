@@ -73,6 +73,14 @@ try {
         [],
         phase + width + " " + JSON.stringify(overflow),
       );
+      if (width >= 1200) {
+        const pageScroll = await p.evaluate(
+          () =>
+            document.documentElement.scrollHeight >
+            document.documentElement.clientHeight + 1,
+        );
+        assert.equal(pageScroll, false, phase + width + " page scroll");
+      }
       if (process.env.SHOTS && [320, 390, 844, 1440].includes(width))
         await p.screenshot({ path: "/tmp/" + phase + width + ".png" });
     }

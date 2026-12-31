@@ -54,19 +54,70 @@ progress {
     max-width: 1680px;
     --gutter: clamp(28px, 4vw, 64px);
     gap: 22px;
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
   }
   .board {
+    flex: 1;
+    min-height: 0;
     grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
     gap: 24px;
   }
   .board .stack {
+    min-height: 0;
     gap: 20px;
   }
   .board > aside {
-    top: var(--top);
+    position: static;
+    max-height: none;
+    overflow: hidden;
+  }
+  .board aside > section {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    column-gap: 14px;
+    row-gap: 6px;
+  }
+  .board aside > section > label,
+  .board aside > section > p {
+    grid-column: 1 / -1;
+  }
+  .board aside .person {
+    min-width: 0;
+    padding-top: 5px;
+  }
+  .board aside .person .spread {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .board aside .person .spread > small {
+    text-align: left;
+  }
+  .board > .stack:first-child:has(> small[data-show]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+  }
+  .board > .stack:first-child > small {
+    grid-column: 1 / -1;
+  }
+  .board > .stack:first-child > section,
+  .board > .stack:first-child > details {
+    min-width: 0;
   }
   .game-view > details {
     width: 100%;
+    flex: 0 0 auto;
+  }
+  .game-view > details:not([open]) {
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 }
 .person small {
