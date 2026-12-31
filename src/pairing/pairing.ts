@@ -129,7 +129,11 @@ export function invite(code: string, net: Network, run: Run, cloud?: string) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      alert("Link copied");
+      const label = document.querySelector<HTMLElement>(".copy-status");
+      if (label) {
+        label.textContent = "Link copied";
+        setTimeout(() => (label.textContent = ""), 2400);
+      }
     } catch {
       const field = document.querySelector<HTMLInputElement>(
         'input[aria-label="Room link"]',
@@ -167,7 +171,7 @@ export function invite(code: string, net: Network, run: Run, cloud?: string) {
         run(async () => {
           if (!navigator.share) return copy();
           try {
-            await navigator.share({ title: "The Traitors", url: link });
+            await navigator.share({ title: "Mafia", url: link });
           } catch (e) {
             if (!(e instanceof DOMException && e.name === "AbortError"))
               await copy();

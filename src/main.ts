@@ -5,12 +5,43 @@ import { render, type Act, type Run } from "./ui";
 import { Home, rules } from "./home/home";
 import { Pairing } from "./pairing/pairing";
 import { TableScreen } from "./table/table";
+import { useDisplay } from "./display";
+import { night } from "./game";
+import { useEffects } from "./audio/effects";
 function App() {
+  const display = useDisplay();
+  const fullscreen = display.expanded ? "Exit full screen" : "Full screen";
+
   const [state, update] = useState<State>({});
   const [name, setName] = useState(get("name") || "");
   const patch = (x: State) => update((s) => ({ ...s, ...x }));
   const [net] = useState(() => session(patch));
   const { table, error, pair, status, cloud } = state;
+  const effects = useEffects(table);
+  useEffect(() => {
+    net.restore();
+  }, [net]);
+  const theme = table?.dead
+    ? "fallen"
+    : table && night(table.phase)
+      ? "night"
+      : "day";
+  useEffect(() => {
+    document.body.dataset.theme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute(
+        "content",
+        theme === "fallen"
+          ? "#680a10"
+          : theme === "night"
+            ? "#080f22"
+            : "#100e10",
+      );
+  }, [theme]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [table?.phase, !!pair]);
   const run: Run = async (f) => {
     patch({ error: "" });
     try {
@@ -50,15 +81,33 @@ function App() {
           back: () => patch({ error: null, status: null }),
         });
   return render("app", {
+    props: {
+      layout: {
+        className: pair ? "pairing-view" : table ? "game-view" : "home-view",
+      },
+      expand: { "aria-label": fullscreen, title: fullscreen },
+    },
     show: {
+      tools: !table && !pair && display.canExpand,
+      sound: !!table && !pair,
+      expand: display.canExpand,
+
       host: table?.id === "host" && !pair,
       home: !table && !pair,
       playing: table || pair,
       error,
       disconnected: table && !pair && status === "Disconnected",
     },
-    slots: { error, screen, rules: !pair && rules() },
+    slots: {
+      fullscreen,
+      sound: effects.enabled ? "Sound on" : "Sound off",
+      error,
+      screen,
+      rules: !pair && rules(),
+    },
     actions: {
+      sound: effects.toggle,
+      expand: () => run(display.toggle),
       endRoom: () => {
         if (
           confirm(
@@ -70,7 +119,7 @@ function App() {
         }
       },
       exit: () => {
-        if (confirm("Leave table? Your seat is saved.")) {
+        if (confirm("Leave this room? You can resume from this browser.")) {
           net.stop();
           location.hash = "";
           location.reload();

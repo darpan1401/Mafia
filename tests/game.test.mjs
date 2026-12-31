@@ -1,125 +1,157 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { make, join, view, move, voters, cards } from "../src/game.ts";
-const act = (g, type, extra = {}, id = "host") =>
-  move(g, id, { rev: g.rev, type, ...extra });
-function game(n = 15) {
-  const g = make("123456");
+import { join, make, move, tick, view } from "../src/game.ts";
+const act = (g, id, type, target, n, text) =>
+  move(g, id, { type, rev: g.rev, target, n, text }, g.since + 1);
+const screen = (g, p) => view(g, p.id, new Set(), g.since);
+function table(n = 6, count = 2) {
+  const g = make("234567");
   for (let i = 1; i <= n; i++)
-    join(g, String(i).padStart(32, "0"), "Guest " + i);
-  act(g, "count", { n: Math.floor(n / 5) || 1 });
-  act(g, "start");
+    join(g, String(i).padStart(32, "0"), "Player " + i);
+  act(g, "host", "count", undefined, count);
+  act(g, "host", "discussion", undefined, 15);
+  act(g, "host", "voting", undefined, 30);
+  act(g, "host", "start");
   return g;
 }
-test("15 players, host visibility, rejoin and role privacy", () => {
-  const g = game();
-  const host = view(g, "host", new Set());
-  assert.equal(host.players.filter((p) => p.bad).length, 3);
-  assert.ok(host.players.every((p) => p.hand.length === 3));
-  const p = g.players.find((x) => !x.bad);
-  assert.equal(join(g, p.key, "Different"), p.id);
-  const me = JSON.parse(JSON.stringify(view(g, p.id, new Set())));
-  for (const x of me.players) {
-    assert.equal(x.key, undefined);
-    if (x.id !== p.id) {
-      assert.equal(x.bad, undefined);
-      assert.equal(x.hand, undefined);
+const role = (g, name) => g.players.filter((p) => p.role === name);
+const choose = (g, p, t) => act(g, p.id, "choose", t.id);
+const advance = (g) => assert.ok(tick(g, g.until));
+function begin(g) {
+  for (const p of g.players) act(g, p.id, "ready");
+  assert.equal(g.phase, "Nightfall");
+  assert.equal(g.until - g.since, 5000);
+  advance(g);
+}
+test("Role counts and private views for every supported room size", () => {
+  for (let n = 4; n <= 15; n++) {
+    const count = Math.floor((n - 1) / 2),
+      g = table(n, count);
+    assert.equal(role(g, "Mafia").length, count);
+    assert.equal(role(g, "Civilian").length, n - count - 2);
+    assert.equal(role(g, "Healer").length, 1);
+    assert.equal(role(g, "Police").length, 1);
+    for (const p of g.players) {
+      assert.equal(join(g, p.key, p.name), p.id);
+      const v = screen(g, p);
+      assert.equal(
+        v.players.filter((x) => x.role).length,
+        p.role === "Mafia" ? count : 1,
+      );
+      assert.ok(!JSON.stringify(v).includes(p.key));
     }
+    assert.throws(() => join(g, "a".repeat(32), "New player"));
+    assert.equal(
+      screen(g, { id: "host" }).players.filter((x) => x.role).length,
+      n,
+    );
   }
-  assert.throws(() => act(g, "reset", {}, p.id));
-  assert.throws(() => act(g, "draw", {}, g.order[1]));
-  assert.throws(() => join(g, "a".repeat(32), "extra"));
-  act(g, "reset");
-  assert.throws(() => join(g, "a".repeat(32), "extra"));
-  assert.ok(g.players.every((x) => !x.hand.length && x.bad === undefined));
 });
-test("public event, draw, play and discard", () => {
-  const g = game(),
-    id = g.order[0],
-    p = g.players.find((x) => x.id === id);
-  g.pile.push("ruby", "rain");
-  act(g, "draw", {}, id);
-  assert.equal(view(g, g.order[1], new Set()).event, "rain");
-  act(g, "continue", {}, id);
-  assert.equal(p.hand.length, 4);
-  act(g, "play", { i: 3 }, id);
-  assert.equal(g.bank, 4);
-  assert.equal(p.hand.length, 3);
-  g.pile.push("gold");
-  act(g, "draw");
-  act(g, "discard", { i: 3 });
-  assert.equal(g.bank, 4);
+test("Host cannot act, private Mafia channel, heal, investigation, daytime timers", () => {
+  const g = table();
+  begin(g);
+  const [m, b] = role(g, "Mafia"),
+    [police] = role(g, "Police"),
+    [healer] = role(g, "Healer"),
+    [town] = role(g, "Civilian");
+  assert.throws(() => act(g, "host", "close"));
+  assert.throws(() => act(g, "host", "choose", town.id));
+  assert.throws(() => choose(g, healer, m));
+  assert.throws(() => choose(g, m, b));
+  act(g, m.id, "chat", undefined, undefined, "target");
+  assert.equal(screen(g, b).chat[0].text, "target");
+  assert.equal(screen(g, town).chat, undefined);
+  choose(g, m, town);
+  assert.throws(() => choose(g, m, town));
+  choose(g, b, town);
+  assert.equal(g.phase, "Healer");
+  choose(g, healer, town);
+  assert.equal(g.phase, "Police");
+  choose(g, police, b);
+  assert.match(screen(g, police).intel, /is Mafia/);
+  assert.ok(!JSON.stringify(screen(g, healer)).includes("is Mafia"));
+  assert.equal(g.phase, "Dawn");
+  assert.ok(!g.victim);
+  advance(g);
+  assert.equal(g.until - g.since, 15000);
+  assert.ok(!tick(g, g.until - 1));
+  advance(g);
+  assert.equal(g.phase, "Voting");
+  assert.equal(g.until - g.since, 30000);
+  choose(g, town, m);
+  assert.equal(screen(g, b).players.find((x) => x.id === m.id).votes, 1);
+  assert.equal(
+    screen(g, b).players.find((x) => x.id === town.id).choice,
+    undefined,
+  );
+  act(g, "host", "close");
+  assert.equal(g.phase, "Verdict");
+  assert.equal(g.victim, m.id);
+  assert.match(g.result, /Role: Mafia/);
+  assert.equal(screen(g, m).dead, true);
+  advance(g);
+  advance(g);
+  assert.throws(() => choose(g, m, healer));
 });
-test("night, ward and voting", () => {
-  const g = game(5),
-    bad = g.players.find((p) => p.bad),
-    good = g.players.find((p) => !p.bad);
-  g.phase = "Council";
-  g.order = [];
-  good.ward = true;
-  act(g, "close");
-  assert.equal(g.phase, "Night");
-  assert.throws(() => act(g, "vote", { target: bad.id }, good.id));
-  act(g, "vote", { target: good.id }, bad.id);
-  assert.ok(good.live);
-  assert.equal(g.round, 2);
-  g.phase = "Council";
-  g.order = [];
-  for (const x of voters(g))
-    act(g, "vote", { target: x.bad ? good.id : bad.id }, x.id);
-  assert.equal(g.winner, "Civilians");
+test("Night victim waits for police, all living votes end poll and reveal Mafia", () => {
+  const g = table(5, 1);
+  begin(g);
+  const [m] = role(g, "Mafia"),
+    [c] = role(g, "Civilian"),
+    [h] = role(g, "Healer"),
+    [p] = role(g, "Police");
+  choose(g, m, c);
+  choose(g, h, h);
+  assert.equal(c.live, true);
+  choose(g, p, h);
+  assert.equal(g.victim, c.id);
+  assert.equal(c.live, false);
+  assert.equal(screen(g, p).players.find((x) => x.id === c.id).role, undefined);
+  advance(g);
+  act(g, "host", "close");
+  assert.throws(() => choose(g, c, m));
+  assert.throws(() => choose(g, m, m));
+  for (const x of g.players.filter((x) => x.live))
+    choose(g, x, x === m ? p : m);
+  assert.equal(g.phase, "Verdict");
+  assert.equal(g.winner, "Town");
+  advance(g);
+  assert.equal(g.phase, "Final");
+  act(g, "host", "again");
+  assert.ok(g.players.every((p) => p.live && !p.role));
 });
-test("vault and traitor victories", () => {
-  const g = game(4);
-  g.bank = g.goal - 1;
-  g.pile.push("silver");
-  act(g, "draw");
-  act(g, "play", { i: 3 });
-  assert.equal(g.winner, "Civilians");
-  const t = game(4);
-  t.phase = "Council";
-  t.order = [];
-  const [a, b] = t.players.filter((x) => !x.bad);
-  for (const p of voters(t))
-    act(t, "vote", { target: p === a ? b.id : a.id }, p.id);
-  act(t, "vote", { target: b.id }, voters(t)[0].id);
-  assert.equal(t.winner, "Traitors");
-});
-test("multiple complete tables for every supported size", () => {
-  for (let n = 4; n <= 15; n++)
-    for (let r = 0; r < 10; r++) {
-      const g = game(n);
-      for (let step = 0; step < 1000 && g.phase !== "Final"; step++) {
-        for (const p of g.players)
-          assert.equal(
-            p.hand.length,
-            p.live ? (p.id === g.order[0] && g.phase === "Choose" ? 4 : 3) : 0,
-          );
-        if (g.phase === "Draw") act(g, "draw");
-        else if (g.phase === "Event") act(g, "continue");
-        else if (g.phase === "Choose") {
-          const p = g.players.find((x) => x.id === g.order[0]);
-          assert.ok(cards[p.hand[3]]);
-          act(g, "play", {
-            i: 3,
-            target: g.players.find((x) => x.live && x !== p).id,
-          });
-        } else {
-          const target = g.players.find((p) => p.live && !p.bad);
-          for (const p of voters(g))
-            act(
-              g,
-              "vote",
-              {
-                target:
-                  p === target
-                    ? g.players.find((x) => x.live && x !== p).id
-                    : target.id,
-              },
-              p.id,
-            );
-        }
-      }
-      assert.equal(g.phase, "Final");
-    }
+test("Ties spare players, expired turns advance, eliminated specials skipped", () => {
+  const g = table();
+  begin(g);
+  const [a, b] = role(g, "Mafia"),
+    [c, d] = role(g, "Civilian"),
+    [h] = role(g, "Healer");
+  choose(g, a, c);
+  choose(g, b, d);
+  advance(g);
+  advance(g);
+  assert.equal(g.victim, undefined);
+  advance(g);
+  advance(g);
+  choose(g, c, a);
+  choose(g, d, b);
+  advance(g);
+  assert.equal(g.victim, undefined);
+  advance(g);
+  advance(g);
+  choose(g, a, h);
+  choose(g, b, h);
+  advance(g);
+  advance(g);
+  assert.equal(h.live, false);
+  advance(g);
+  advance(g);
+  advance(g);
+  advance(g);
+  advance(g);
+  choose(g, a, c);
+  choose(g, b, c);
+  assert.equal(g.phase, "Police");
+  advance(g);
+  assert.equal(g.winner, "Mafia");
 });

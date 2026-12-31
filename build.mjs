@@ -12,38 +12,24 @@ await build({
   minify: true,
   bundle: true,
   define: { "process.env.NODE_ENV": '"production"', __DEV__: "false" },
-  loader: { ".woff2": "dataurl", ".svg": "dataurl" },
+  loader: { ".woff2": "dataurl", ".svg": "dataurl", ".mp3": "dataurl" },
   legalComments: "eof",
 });
-const logo = read("src/home/logo.svg");
-const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="434" height="434">
-  <rect width="434" height="434" fill="#80002e"/>
-  <g transform="translate(0 74)">${logo}</g>
-</svg>`;
-for (const size of [192, 512])
-  write(
-    size + ".png",
-    new Resvg(appIcon, { fitTo: { mode: "width", value: size } })
-      .render()
-      .asPng(),
-  );
-write(
-  "manifest.webmanifest",
-  JSON.stringify({
-    name: "The Traitors",
-    short_name: "The Traitors",
-    start_url: "./",
-    scope: "./",
-    display: "standalone",
-    background_color: "#100f20",
-    theme_color: "#100f20",
-    icons: [192, 512].map((n) => ({
-      src: n + ".png",
-      sizes: n + "x" + n,
-      type: "image/png",
-    })),
-  }),
-);
+const logo = read("src/icon.svg");
+// Keep the lettering inside the safe circle when Android crops adaptive icons.
+function renderIcon(size, scale = 1) {
+  const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+  <rect width="512" height="512" fill="#100e10"/>
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${logo}</g>
+ </svg>`;
+  return new Resvg(appIcon, { fitTo: { mode: "width", value: size } })
+    .render()
+    .asPng();
+}
+for (const size of [192, 512]) write(size + ".png", renderIcon(size));
+write("apple-touch-icon.png", renderIcon(180, 0.92));
+write("maskable.png", renderIcon(512, 0.75));
+write("manifest.webmanifest", read("src/manifest.webmanifest"));
 const templates = fs
   .readdirSync("src", { recursive: true })
   .filter((path) => path.endsWith(".html") && path !== "index.html")
@@ -59,11 +45,8 @@ write("THIRD-PARTY.txt", read("THIRD-PARTY.txt"));
 const js = read("public/app.js"),
   css = read("public/app.css");
 const standalone = html
-  .replace(/<link rel="(manifest|icon)"[^>]*>/g, "")
-  .replace(
-    /<link rel="stylesheet"[^>]*>/,
-    () => "<style>" + css + "</style>",
-  )
+  .replace(/<link\s+rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, "")
+  .replace(/<link\s+rel="stylesheet"[^>]*>/, () => "<style>" + css + "</style>")
   .replace('<script defer src="./app.js"></script>', "")
   .replace(
     "</body>",
@@ -72,14 +55,15 @@ const standalone = html
       js.replaceAll(/<\/script/gi, "<\\/script") +
       "</script></body>",
   );
-fs.writeFileSync("Moonfort.html", standalone);
+fs.writeFileSync("Mafia.html", standalone);
 const version = createHash("sha256")
   .update(
     js +
       css +
       html +
       read("src/sw.ts") +
-      appIcon +
+      read("build.mjs") +
+      logo +
       read("public/manifest.webmanifest"),
   )
   .digest("hex")

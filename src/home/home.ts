@@ -6,20 +6,10 @@ import {
 } from "react";
 import { TextInput } from "react-native-web";
 import { get, roomFromHash, url, type Network, type State } from "../network";
-import { cards } from "../game";
+
 import { render, icon, type Run } from "../ui";
-interface InstallEvent extends Event {
-  prompt(): Promise<void>;
-}
 export function rules() {
-  return render("rules", {
-    slots: {
-      book: icon("book"),
-      cards: Object.entries(cards).map(([key, [name, description]]) =>
-        render("rule", { slots: { name, description } }, key),
-      ),
-    },
-  });
+  return render("rules", { slots: { book: icon("book") } });
 }
 export function Home({
   name,
@@ -40,22 +30,15 @@ export function Home({
   const [linked, setLinked] = useState(!!initial);
   const [code, setCode] = useState(initial || get("recent") || "");
   const [joining, join] = useState(!!initial);
-  const [install, setInstall] = useState<InstallEvent>();
   useEffect(() => {
-    function prompt(e: Event) {
-      e.preventDefault();
-      setInstall(e as InstallEvent);
-    }
     function hash() {
       const invite = roomFromHash();
       setLinked(!!invite);
       join(!!invite);
       if (invite) setCode(invite.code);
     }
-    window.addEventListener("beforeinstallprompt", prompt);
     window.addEventListener("hashchange", hash);
     return () => {
-      window.removeEventListener("beforeinstallprompt", prompt);
       window.removeEventListener("hashchange", hash);
     };
   }, []);
@@ -92,7 +75,6 @@ export function Home({
       menu: !joining,
       resume: !joining && get("game"),
       file: !url(""),
-      install,
     },
     props: {
       code: {
@@ -108,6 +90,7 @@ export function Home({
         if (linked)
           history.replaceState(null, "", location.pathname + location.search);
         setLinked(false);
+        net.cancelJoin();
         join(false);
         back();
       },
@@ -121,7 +104,6 @@ export function Home({
       }),
       resume: valid(() => net.host(name, true)),
       scan: valid(() => net.scan(name)),
-      install: () => install?.prompt(),
     },
   });
 }

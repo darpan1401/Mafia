@@ -1,6 +1,6 @@
 import Peer, { type DataConnection } from "peerjs";
 import { zlibSync, unzlibSync, strToU8, strFromU8 } from "fflate";
-import { make, join, move, view } from "./game";
+import { make, join, move, view, tick } from "./game";
 import type { Action, Game, Table } from "./game";
 export type Network = ReturnType<typeof session>;
 export interface Pair {
@@ -28,7 +28,7 @@ interface Link {
 const memory: Record<string, string> = {};
 export const get = (k: string) => {
   try {
-    return localStorage.getItem("mf:" + k) || memory[k];
+    return localStorage.getItem("mafia:" + k) || memory[k];
   } catch {
     return memory[k];
   }
@@ -36,7 +36,7 @@ export const get = (k: string) => {
 export const set = (k: string, v: string) => {
   memory[k] = v;
   try {
-    localStorage.setItem("mf:" + k, v);
+    localStorage.setItem("mafia:" + k, v);
   } catch {}
 };
 const secret = () =>
@@ -51,7 +51,7 @@ export function roomFromHash() {
   if (/^#\d{6}$/.test(location.hash)) return { code: location.hash.slice(1) };
   return null;
 }
-const prefix = "moonfort-v1-";
+const prefix = "mafia-d14-v2-";
 export const url = (code: string) =>
   !/^https?:$/.test(location.protocol)
     ? ""
@@ -66,6 +66,12 @@ export function session(update: (patch: State) => void) {
     manual: RTCPeerConnection | null,
     dead = false,
     wait: number;
+  let deadline = 0,
+    retry = 0,
+    attempts = 0,
+    connecting = false,
+    wantsOnline = false,
+    joined = false;
   const links = new Map<string, Link>();
   const emit = (x: State) => {
     if (!dead) update(x);
@@ -77,7 +83,19 @@ export function session(update: (patch: State) => void) {
       ...(!g && !guest ? { status: "Retry" } : {}),
     });
   };
+  function advance() {
+    if (!g || dead) return;
+    if (tick(g)) publish();
+    else schedule();
+  }
+  function schedule() {
+    clearTimeout(deadline);
+    if (g.until)
+      deadline = window.setTimeout(advance, Math.max(1, g.until - Date.now()));
+  }
   function publish() {
+    if (dead) return;
+    schedule();
     set("game", JSON.stringify(g));
     emit({ table: view(g, "host", links) });
     for (const [id, c] of links) {
@@ -95,10 +113,16 @@ export function session(update: (patch: State) => void) {
     const c = Object.assign(link, { data, ready, end });
     return c;
     function data(a: Message) {
+      if (dead) return;
       try {
         if (!host) {
           if (c !== guest) return;
           if ("table" in a) {
+            attempts = 0;
+            connecting = false;
+            joined = true;
+            clearTimeout(retry);
+            retry = 0;
             clearTimeout(wait);
             emit({
               table: a.table,
@@ -107,12 +131,18 @@ export function session(update: (patch: State) => void) {
               error: "",
             });
           } else if ("error" in a) {
+            if (!joined) {
+              wantsOnline = false;
+              connecting = false;
+              clearTimeout(retry);
+            }
             clearTimeout(wait);
             emit({ error: a.error, status: "Retry" });
           }
           return;
         }
         if (!("type" in a)) return;
+        if (tick(g)) publish();
         if (!id) {
           if (a.type !== "join") throw Error("Join first");
           if (a.inviteId !== undefined && a.inviteId !== g.inviteId)
@@ -129,6 +159,7 @@ export function session(update: (patch: State) => void) {
       }
     }
     function ready() {
+      if (dead) return;
       if (!host) {
         guest = c;
         let key = get("key:" + code);
@@ -147,11 +178,16 @@ export function session(update: (patch: State) => void) {
         links.delete(id);
         publish();
       }
-      if (!host && guest === c)
+      if (!host && guest === c && joined) {
+        joined = false;
+        if (wantsOnline) queueRetry();
         emit({
           status: "Disconnected",
-          error: "Reconnect with the same browser and room.",
+          error: wantsOnline
+            ? "Restoring your seat…"
+            : "Pair again with the same browser and room.",
         });
+      }
     }
   }
   function peerLink(d: DataConnection, host: boolean) {
@@ -169,46 +205,128 @@ export function session(update: (patch: State) => void) {
     d.on("close", c.end);
     d.on("error", c.end);
   }
+  function queueRetry() {
+    if (dead || !wantsOnline || retry) return;
+    const delay = Math.min(8000, 1200 + attempts++ * 800);
+    retry = window.setTimeout(() => {
+      retry = 0;
+      if (!dead && wantsOnline && !document.hidden) online(!!g);
+    }, delay);
+  }
+  function resume() {
+    if (document.hidden || dead) return;
+    if (g) {
+      advance();
+      if (url("") && navigator.onLine && !wantsOnline) enable();
+    }
+    if (wantsOnline && (!peer?.open || (!g && !joined && !connecting))) {
+      clearTimeout(retry);
+      retry = 0;
+      online(!!g);
+    }
+  }
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("online", resume);
+  window.addEventListener("pageshow", resume);
   function enable() {
+    wantsOnline = true;
     emit({ cloud: "Starting…", error: "" });
     online(true);
   }
   function online(host: boolean) {
+    if (dead || !wantsOnline) return;
+    function connect() {
+      if (connecting || joined || !wantsOnline) return;
+      connecting = true;
+      const d = peer.connect(prefix + code, {
+        reliable: true,
+        serialization: "json",
+      });
+      if (!d) {
+        connecting = false;
+        queueRetry();
+        return;
+      }
+      peerLink(d, false);
+      const timer = window.setTimeout(() => {
+        if (!d.open && !joined) {
+          d.close();
+          connecting = false;
+          queueRetry();
+        }
+      }, 10000);
+      d.on("open", () => clearTimeout(timer));
+      d.on("close", () => {
+        clearTimeout(timer);
+        if (!joined) {
+          connecting = false;
+          queueRetry();
+        }
+      });
+    }
     if (peer && !peer.destroyed) {
-      if (peer.disconnected) peer.reconnect();
-      else if (peer.open && !host) connect();
+      if (peer.disconnected) {
+        try {
+          peer.reconnect();
+        } catch {
+          queueRetry();
+        }
+      } else if (peer.open) {
+        if (host) emit({ cloud: "Ready" });
+        else connect();
+      }
       return;
     }
-    function connect() {
-      peerLink(
-        peer.connect(prefix + code, { reliable: true, serialization: "json" }),
-        false,
-      );
-    }
-    peer = host
+    const current = (peer = host
       ? new Peer(prefix + code, { config: onlineConfig })
-      : new Peer({ config: onlineConfig });
-    peer.on("open", () =>
-      host ? emit({ cloud: "Ready", error: "" }) : connect(),
-    );
-    if (host) peer.on("connection", (d) => peerLink(d, true));
-    peer.on("disconnected", () => emit(host ? { cloud: "Offline" } : {}));
-    peer.on("error", (e) => {
-      if (host)
+      : new Peer({ config: onlineConfig }));
+    current.on("open", () => {
+      if (dead || peer !== current) return;
+      if (host) {
+        attempts = 0;
+        emit({ cloud: "Ready", error: "" });
+      } else connect();
+    });
+    if (host) current.on("connection", (d) => peerLink(d, true));
+    current.on("disconnected", () => {
+      if (dead || peer !== current) return;
+      connecting = false;
+      if (host) emit({ cloud: "Offline" });
+      queueRetry();
+    });
+    current.on("error", (e) => {
+      if (dead || peer !== current || !wantsOnline) return;
+      connecting = false;
+      if (host) {
         emit({
-          cloud: peer.open ? "Ready" : "Offline",
+          cloud: current.open ? "Ready" : "Offline",
           error:
             e.type === "unavailable-id"
-              ? "Room code in use. Close other host tabs or create a fresh room."
-              : "Link service unavailable. Use offline pairing.",
+              ? "Waiting for the room code to reconnect. Close duplicate host tabs."
+              : "",
         });
-      else
-        fail(
-          e.type === "peer-unavailable"
-            ? "Room unavailable. Check that the host is online and the invite is current."
-            : "Cannot reach room. Check internet or pair offline.",
-        );
+      } else if (!joined)
+        emit({
+          status: "Connecting…",
+          error: "Waiting for the host. Retrying automatically…",
+        });
+      if (!current.open || (!host && !joined)) queueRetry();
     });
+  }
+  function saveTab(value: string) {
+    try {
+      sessionStorage.setItem("mafia-host", value);
+    } catch {}
+  }
+  function cancelJoin() {
+    if (g) return;
+    wantsOnline = false;
+    connecting = false;
+    joined = false;
+    clearTimeout(wait);
+    clearTimeout(retry);
+    retry = 0;
+    peer?.destroy();
   }
   async function pack(pc: RTCPeerConnection, desc: RTCSessionDescriptionInit) {
     await pc.setLocalDescription(desc);
@@ -226,7 +344,7 @@ export function session(update: (patch: State) => void) {
     if (!sdp.includes("a=candidate:"))
       throw Error("No LAN address found. Check Wi-Fi and browser permissions.");
     const data =
-      "MF1." +
+      "MA2." +
       btoa(
         String.fromCharCode(
           ...zlibSync(strToU8(JSON.stringify({ code, type, sdp }))),
@@ -237,7 +355,7 @@ export function session(update: (patch: State) => void) {
     if (manual === pc) emit({ pair: { host: !!g, data }, error: "" });
   }
   function unpack(raw: string, type: RTCSdpType) {
-    if (!raw.startsWith("MF1.") || raw.length > 2200)
+    if (!raw.startsWith("MA2.") || raw.length > 2200)
       throw Error("Scan the offline pairing QR.");
     const obj = JSON.parse(
       strFromU8(
@@ -304,9 +422,23 @@ export function session(update: (patch: State) => void) {
       g.hostName = name;
       g.inviteId ??= secret().slice(0, 16);
       code = g.code;
+      saveTab(g.inviteId);
+      tick(g);
       publish();
       if (url("") && navigator.onLine) enable();
     },
+    restore() {
+      if (g || roomFromHash()) return;
+      try {
+        const saved = JSON.parse(get("game") || "null");
+        if (
+          saved?.inviteId &&
+          sessionStorage.getItem("mafia-host") === saved.inviteId
+        )
+          this.host(saved.hostName, true);
+      } catch {}
+    },
+    cancelJoin,
     enable,
     inviteLink() {
       return url("room/" + code + "/" + g.inviteId);
@@ -317,17 +449,20 @@ export function session(update: (patch: State) => void) {
       this.stop();
     },
     join(n: string, k: string) {
+      if (!joined) cancelJoin();
+      wantsOnline = true;
       const invite = roomFromHash();
       joiningInvite = invite?.code === k ? invite.inviteId : undefined;
       code = k;
       name = n;
       emit({ status: "Connecting…", error: "" });
       clearTimeout(wait);
-      wait = setTimeout(
-        () =>
-          fail("Still waiting. Check host and LAN, or try offline pairing."),
-        15000,
-      );
+      wait = setTimeout(() => {
+        if (!joined) {
+          cancelJoin();
+          fail("Room unavailable. Check the invitation and try again.");
+        }
+      }, 60000);
       online(false);
     },
     async offer() {
@@ -338,7 +473,7 @@ export function session(update: (patch: State) => void) {
       await pack(pc, await pc.createOffer());
     },
     scan(n: string) {
-      clearTimeout(wait);
+      cancelJoin();
       joiningInvite = undefined;
       cancel();
       name = n;
@@ -363,12 +498,22 @@ export function session(update: (patch: State) => void) {
     cancel,
     act(a: Action) {
       if (g) {
+        if (tick(g)) {
+          publish();
+          return;
+        }
         move(g, "host", a);
         publish();
       } else guest?.send(a);
     },
     stop() {
       dead = true;
+      saveTab("");
+      clearTimeout(deadline);
+      clearTimeout(retry);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", resume);
       clearTimeout(wait);
       manual?.close();
       guest?.close();

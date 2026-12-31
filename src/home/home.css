@@ -1,31 +1,47 @@
 header {
   text-align: center;
-  margin: -20px -18px 8px;
+  margin: calc(-1 * var(--top)) calc(-1 * var(--gutter)) 0;
 }
 .brand {
   width: 100%;
   aspect-ratio: 434 / 286;
-  background: #80002e url("./logo.svg") center / contain no-repeat;
+  background: #100e10 url("./logo.svg") center / contain no-repeat;
 }
 header .brand {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
+  height: clamp(144px, 30vh, 340px);
+  height: clamp(144px, 30svh, 340px);
+  aspect-ratio: auto;
+  border-top: env(safe-area-inset-top) solid #100e10;
+  box-sizing: content-box;
 }
 .brand.compact {
-  width: 106px;
+  width: clamp(63px, 18vw, 94px);
+  margin-right: auto;
   border-radius: 10px;
 }
 header label {
-  color: #c0b4d6;
+  color: #cda980;
   font-size: 10px;
 }
 input[data-name="player"] {
-  background: #100f20;
+  background: #0f0e11;
   padding: 15px;
   font: 16px DM;
   border-radius: 12px;
-  border: 1px solid #453d58;
+  border: 1px solid #4a3935;
   color: white;
 }
 input[data-name="player"]::placeholder {
-  color: #938ba8;
+  color: #ab9993;
+}
+
+.brand.compact {
+  background-image: url("../icon.svg");
+  aspect-ratio: 1;
+  max-width: 52px;
+  flex-shrink: 0;
+}
+header label {
+  letter-spacing: 0.27em;
 }

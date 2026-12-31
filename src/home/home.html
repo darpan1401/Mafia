@@ -1,11 +1,32 @@
 <template id="app">
-  <main>
+  <main data-bind="layout">
     <header data-show="home">
-      <h1 class="brand" aria-label="The Traitors"></h1>
-      <label>✦　A game of hidden loyalties　✦</label>
+      <h1 class="brand" aria-label="Mafia"></h1>
+      <label>MIDNIGHT　 •　 SOCIAL DEDUCTION</label>
     </header>
-    <div class="spread" data-show="playing">
-      <h2 class="brand compact" aria-label="The Traitors"></h2>
+    <div class="spread toolbar" data-show="playing">
+      <h2 class="brand compact" aria-label="Mafia"></h2>
+      <button data-show="sound" class="plain sound-toggle" data-action="sound">
+        <slot name="sound"></slot>
+      </button>
+      <button
+        class="plain expand"
+        data-show="expand"
+        data-action="expand"
+        data-bind="expand"
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6" />
+        </svg>
+      </button>
       <button class="plain" data-show="host" data-action="endRoom">
         End room
       </button>
@@ -19,6 +40,11 @@
       <button class="sub" data-action="scan">Pair offline</button>
     </section>
     <slot name="screen"></slot>
+    <div class="tools" data-show="tools">
+      <button class="plain" data-show="expand" data-action="expand">
+        <slot name="fullscreen"></slot>
+      </button>
+    </div>
     <slot name="rules"></slot>
   </main>
 </template>
@@ -57,9 +83,6 @@
     <small class="center"><slot name="hint"></slot></small>
   </section>
   <small data-show="file" class="center"
-    >File mode • Share Moonfort.html or the full extracted PWA folder.</small
+    >File mode • Share Mafia.html or the full extracted PWA folder.</small
   >
-  <button data-show="install" class="sub" data-action="install">
-    Install The Traitors
-  </button>
 </template>

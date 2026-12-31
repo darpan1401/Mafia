@@ -4,7 +4,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/opt/google/chrome/chrome",
   args: ["--no-sandbox"],
 });
-const base = process.env.BASE || "file://" + process.cwd() + "/Moonfort.html";
+const base = process.env.BASE || "file://" + process.cwd() + "/Mafia.html";
 async function open(n, link = base) {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
   p.setDefaultTimeout(7500);
@@ -12,6 +12,15 @@ async function open(n, link = base) {
   p.on("console", (m) => {
     if (m.type() === "error") console.log(m.text().slice(0, 130));
   });
+  await p.addInitScript(() => {
+    window.cues = [];
+    const original = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.cues.push(Math.round(this.buffer.duration));
+      return original.apply(this, args);
+    };
+  });
+  p.on("dialog", (d) => d.accept());
   await p.goto(link);
   await p.screenshot({ path: "/tmp/home.png" });
   await p.locator("input").first().fill(n);
@@ -31,7 +40,7 @@ async function pair(h, p) {
   await p.locator(".qr").waitFor();
   await click(h, "Scan player reply");
   await qr(p, h);
-  await p.getByText("In the courtyard").waitFor();
+  await p.getByText("In the lobby").waitFor();
 }
 try {
   const h = await open("Boss");
@@ -49,9 +58,15 @@ try {
       const guest = await open("From invite", link);
       assert.equal(await guest.getByLabel("Room code").count(), 0);
       await click(guest, "Join room");
-      await guest.getByText("In the courtyard").waitFor({ timeout: 18000 });
+      await guest.getByText("In the lobby").waitFor({ timeout: 18000 });
       await h.getByText("From invite", { exact: true }).waitFor();
       console.log("automatic invitation passed");
+      await click(h, "Copy link");
+      await h.reload();
+      await input.waitFor({ timeout: 20000 });
+      assert.equal(await input.inputValue(), link);
+      await h.locator(".person .on").waitFor({ timeout: 30000 });
+      console.log("same invitation and seat restored after host reload");
       const invalid = await open(
         "Expired",
         link.slice(0, -1) + (link.endsWith("0") ? "1" : "0"),
@@ -66,17 +81,16 @@ try {
       .locator('[aria-label="Room code"]')
       .fill(await h.locator(".code").innerText());
     await click(p, "Join room");
-    await p.getByText("In the courtyard").waitFor({ timeout: 18000 });
+    await p.getByText("In the lobby").waitFor({ timeout: 18000 });
     console.log("online pass");
     if (link) {
-      h.on("dialog", (d) => d.accept());
       await click(h, "End room");
       await h.getByText("Host a game").waitFor();
       assert.equal(await h.getByText("Resume host room").count(), 0);
       const late = await open("Late", link);
       await click(late, "Join room");
       await late.getByRole("alert").waitFor({ timeout: 18000 });
-      assert.equal(await late.getByText("In the courtyard").count(), 0);
+      assert.equal(await late.getByText("In the lobby").count(), 0);
       console.log("end room passed");
     }
   } else {
@@ -86,44 +100,98 @@ try {
       await pair(h, p);
       console.log("paired", i);
     }
-    if (process.env.SEATS === "15") {
-      await click(h, "+");
-      await click(h, "+");
-      await h.getByText("3 traitors · 12 civilians").waitFor();
-    }
-    await click(h, "Shuffle & deal");
-    await h.getByText("Draw card", { exact: true }).waitFor();
-    await h.screenshot({ path: "/tmp/game.png" });
+    const number = players.length;
+    if (number >= 6) await h.getByText("+", { exact: true }).first().click();
+    if (number === 15) await h.getByText("+", { exact: true }).first().click();
+    await h.locator("#discussion").selectOption("15");
+    await h.locator("#voting").selectOption("30");
+    await click(h, "Start game");
+    const seats = await h.evaluate(
+      () => JSON.parse(localStorage.getItem("mafia:game")).players,
+    );
+    const byRole = (r) => seats.filter((x) => x.role === r);
+    const phone = (x) => players[seats.indexOf(x)];
+    const mafia = byRole("Mafia"),
+      cop = byRole("Police")[0],
+      doctor = byRole("Healer")[0],
+      civ = byRole("Civilian")[0];
     for (const p of players) {
-      await click(p, "Peek at my role");
-      assert.equal(await p.locator(".card").count(), 3);
+      await click(p, "Check my role");
+      await click(p, "Ready");
     }
-    const active = (
+    await h.getByText("Night falls").waitFor();
+    await h.screenshot({ path: "/tmp/night.png" });
+    await h.getByText("Mafia, wake up").waitFor();
+    await Promise.all(
+      [h, ...players].map(async (p) =>
+        assert.deepEqual(await p.evaluate(() => window.cues), [5]),
+      ),
+    );
+    if (mafia.length > 1) {
+      const p = phone(mafia[0]);
+      await p.getByLabel("Mafia message").fill("Target confirmed");
+      await click(p, "Send");
+      await phone(mafia[1])
+        .getByText(/Target confirmed/)
+        .waitFor();
+      assert.equal(
+        await phone(civ)
+          .getByText(/Target confirmed/)
+          .count(),
+        0,
+      );
+    }
+    const pick = (p, target) =>
+      phone(p)
+        .locator(".targets")
+        .getByText(target.name, { exact: true })
+        .click();
+    for (const m of mafia) await pick(m, civ);
+    await pick(doctor, doctor);
+    await pick(cop, mafia[0]);
+    await h.getByText("Daybreak", { exact: true }).waitFor();
+    for (const p of [h, ...players]) {
+      await p.locator(".sweep").waitFor({ state: "attached" });
+      await p.waitForFunction(() => window.cues.includes(2));
+      assert.equal(
+        await p.locator("body").getAttribute("data-theme"),
+        p === phone(civ) ? "fallen" : "day",
+      );
+    }
+    await phone(civ).screenshot({ path: "/tmp/out.png" });
+    await h.getByText("End discussion").waitFor({ timeout: 12000 });
+    await click(h, "End discussion");
+    for (const seat of seats.filter((x) => x !== civ))
+      await pick(seat, seat === mafia[0] ? doctor : mafia[0]);
+    await h.getByText("The verdict").waitFor();
+    await h
+      .locator(".report")
+      .getByText(/Role: Mafia/)
+      .waitFor();
+    await phone(mafia[0]).getByText("You are out").waitFor();
+    await Promise.all(
+      [h, ...players].map(async (p) => {
+        await p.locator(".sweep").waitFor({ state: "attached" });
+        await p.waitForFunction(() => window.cues.length === 3);
+        assert.deepEqual(await p.evaluate(() => window.cues), [5, 2, 2]);
+        assert.equal(
+          await p.locator("body").getAttribute("data-theme"),
+          [phone(mafia[0]), phone(civ)].includes(p) ? "fallen" : "day",
+        );
+      }),
+    );
+    if (mafia.length > 1) {
+      await h.getByText("Night falls").waitFor({ timeout: 12000 });
       await Promise.all(
-        players.map(async (p) =>
-          (await p.getByText("Draw card", { exact: true }).count()) ? p : null,
+        [h, ...players].map((p) =>
+          p.waitForFunction(() => window.cues[3] === 5),
         ),
-      )
-    ).find(Boolean);
-    await click(active, "Draw card");
-    await h.locator(".event,.card:nth-child(4)").first().waitFor();
-    for (let j = 0; j < 8; j++) {
-      await h.waitForTimeout(180);
-      if (await h.locator(".event").count()) await click(h, "Continue & draw");
-      else break;
-    }
-    assert.equal(await h.locator(".card").count(), 4);
-    await h.locator(".card").first().click();
-    await click(h, "Discard");
-    await h.getByText("Draw card", { exact: true }).waitFor();
-    if (!base.startsWith("file")) {
-      await h.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-      await h.context().setOffline(true);
-      await h.reload();
-      await click(h, "Resume host room");
-      await h.getByText("Draw card", { exact: true }).waitFor();
-    }
-    console.log("pass");
+      );
+    } else
+      await h
+        .getByRole("heading", { name: "Town wins" })
+        .waitFor({ timeout: 12000 });
+    console.log("night, elimination, audio, votes and role reveal passed");
   }
 } catch (e) {
   for (const c of browser.contexts())

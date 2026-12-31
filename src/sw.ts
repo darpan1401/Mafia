@@ -2,7 +2,7 @@
 export {};
 declare const self: ServiceWorkerGlobalScope;
 declare const CACHE_VERSION: string;
-const key = "moonfort-" + CACHE_VERSION;
+const key = "mafia-" + CACHE_VERSION;
 const files = [
   "./",
   "./index.html",
@@ -11,6 +11,8 @@ const files = [
   "./manifest.webmanifest",
   "./192.png",
   "./512.png",
+  "./maskable.png",
+  "./apple-touch-icon.png",
 ];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(key).then((cache) => cache.addAll(files)));
@@ -22,19 +24,27 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith("moonfort-") && k !== key)
+            .filter(
+              (k) =>
+                (k.startsWith("moonfort-") || k.startsWith("mafia-")) &&
+                k !== key,
+            )
             .map((k) => caches.delete(k)),
         ),
       ),
   );
 });
 self.addEventListener("fetch", (event) => {
-  if (new URL(event.request.url).origin === self.location.origin) {
-    event.respondWith(
-      caches
-        .open(key)
-        .then((cache) => cache.match(event.request))
-        .then((hit) => hit || fetch(event.request)),
-    );
-  }
+  const { request } = event;
+  const target = new URL(request.url);
+  if (request.method !== "GET" || target.origin !== self.location.origin)
+    return;
+  // Links from messengers may include tracking parameters. Keep the room hash in the browser.
+  if (request.mode === "navigate") target.search = "";
+  event.respondWith(
+    caches
+      .open(key)
+      .then((cache) => cache.match(target))
+      .then((hit) => hit || fetch(request)),
+  );
 });

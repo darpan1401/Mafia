@@ -1,35 +1,47 @@
 <template id="lobby">
   <small data-show="host"
-    >Host • <slot name="name"></slot>　 Keep this screen private.</small
+    >Host · <slot name="name"></slot>　Keep your screen private.</small
   >
   <slot name="invite"></slot>
   <section data-show="guest">
-    <h2>In the courtyard</h2>
-    <p>Waiting for the host to deal…</p>
+    <h2>In the lobby</h2>
+    <p>Waiting for the host to start. Keep your role secret.</p>
   </section>
   <section>
-    <label>Secret roles</label>
-    <div class="spread">
-      <button
-        data-show="host"
-        data-bind="less"
-        data-action="less"
-        class="small sub"
-      >
-        −
-      </button>
-      <b><slot name="roles"></slot></b>
-      <button
-        data-show="host"
-        data-bind="more"
-        data-action="more"
-        class="small sub"
-      >
-        +
-      </button>
+    <label>Cast the roles</label>
+    <div class="spread" data-show="host">
+      <button class="small sub" data-bind="less" data-action="less">−</button>
+      <b><slot name="mafia"></slot> Mafia</b>
+      <button class="small sub" data-bind="more" data-action="more">+</button>
+    </div>
+    <div class="spread" data-show="host">
+      <button class="small sub" data-bind="more" data-action="more">−</button>
+      <b><slot name="civilian"></slot></b>
+      <button class="small sub" data-bind="less" data-action="less">+</button>
+    </div>
+    <p data-show="guest">
+      <slot name="mafia"></slot> Mafia · <slot name="civilian"></slot>
+    </p>
+    <p>1 Healer　 •　 1 Police officer</p>
+    <div class="split">
+      <div>
+        <label for="discussion">Discussion</label
+        ><select
+          id="discussion"
+          data-bind="discussion"
+          data-append="discussion"
+        ></select>
+      </div>
+      <div>
+        <label for="voting">Voting</label
+        ><select id="voting" data-bind="voting" data-append="voting"></select>
+      </div>
     </div>
     <button data-show="host" data-bind="start" data-action="start">
       <slot name="start"></slot>
     </button>
   </section>
 </template>
+<template id="duration"
+  ><option data-bind="duration"><slot name="time"></slot></option
+></template>

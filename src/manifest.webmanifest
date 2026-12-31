@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Mafia",
+  "short_name": "Mafia",
+  "description": "A social deduction party game for 4–15 players and a host. Join by room link or pair offline.",
+  "lang": "en",
+  "categories": ["games", "entertainment"],
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#100e10",
+  "theme_color": "#100e10",
+  "icons": [
+    {"src": "./192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "./maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

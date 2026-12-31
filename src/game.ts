@@ -1,410 +1,407 @@
-export const cards = {
-  silver: ["Silver", "Bank 1 coin for the fort.", 1],
-  gold: ["Gold", "Bank 2 coins for the fort.", 2],
-  ruby: ["Ruby", "Bank 3 coins for the fort.", 3],
-  ward: ["Ward", "Block one night attack on yourself this round."],
-  torch: ["Torch", "Privately see a random card in another hand."],
-  echo: ["Echo", "Your council vote counts twice this round."],
-  mist: ["Mist", "Remove 1 coin from the vault."],
-  key: ["Key", "Bank 2 coins if the vault already holds 3. Otherwise bank 1."],
-} as const;
-export const events = {
-  caravan: ["Moon caravan", "The vault gains 2 coins."],
-  eclipse: ["Eclipse", "The vault loses 2 coins."],
-  dawn: ["Early dawn", "Night is skipped this round."],
-  rain: [
-    "Silver rain",
-    "Currency earns 1 extra coin for the rest of this round.",
-  ],
-  storm: ["Sandstorm", "All active wards break."],
-  bell: ["The bell", "Everyone names one suspect aloud before play resumes."],
-} as const;
-type Card = keyof typeof cards;
-type Special = keyof typeof events;
-type Phase =
-  "Lobby" | "Draw" | "Choose" | "Event" | "Council" | "Night" | "Final";
-interface Player {
-  name: string;
-  key: string;
+export type Role = "Civilian" | "Mafia" | "Healer" | "Police";
+export type Phase =
+  | "Lobby"
+  | "Briefing"
+  | "Nightfall"
+  | "Mafia"
+  | "Healer"
+  | "Police"
+  | "Dawn"
+  | "Discussion"
+  | "Voting"
+  | "Verdict"
+  | "Final";
+type Player = {
   id: string;
+  key: string;
+  name: string;
   live: boolean;
-  hand: Card[];
-  bad?: boolean;
-  ward?: boolean;
-  echo?: boolean;
-  note?: string;
-}
+  role?: Role;
+  intel?: string;
+};
+type Message = { name: string; text: string };
 export interface Game {
   code: string;
   hostName?: string;
   inviteId?: string;
   players: Player[];
   phase: Phase;
-  count: number;
   round: number;
-  log: string[];
   rev: number;
-  votes: Record<string, string>;
-  bank: number;
-  goal: number;
-  pile: (Card | Special)[];
-  bin: (Card | Special)[];
-  order: string[];
-  skip?: boolean;
-  bonus?: boolean;
-  event?: Special | null;
+  count: number;
+  discussion: number;
+  voting: number;
+  until: number;
+  since: number;
+  choices: Record<string, string>;
+  chat: Message[];
+  attack?: string;
+  save?: string;
+  log: string[];
+  result: string;
+  victim?: string;
   winner?: string;
+  lastTally: Record<string, number>;
 }
 export interface Action {
   type:
-    | "reset"
-    | "start"
     | "count"
-    | "remove"
+    | "discussion"
+    | "voting"
+    | "start"
+    | "ready"
+    | "choose"
+    | "chat"
     | "close"
-    | "vote"
-    | "draw"
-    | "continue"
-    | "play"
-    | "discard";
+    | "again"
+    | "remove";
   rev: number;
   target?: string;
   n?: number;
-  i?: number;
+  text?: string;
 }
-export type Table = ReturnType<typeof view>;
-export function shuffle<T>(a: T[]) {
-  for (let j = a.length - 1; j > 0; j--) {
-    const k = Math.floor(Math.random() * (j + 1));
-    [a[j], a[k]] = [a[k], a[j]];
-  }
-  return a;
-}
+export const timers = [15, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
+export const maxBad = (n: number) => Math.max(1, Math.floor((n - 1) / 2));
 export const make = (code: string): Game => ({
-  goal: 0,
-  pile: [],
-  bin: [],
-  order: [],
   code,
   players: [],
   phase: "Lobby",
-  count: 1,
   round: 0,
-  log: [],
   rev: 0,
-  votes: {},
-  bank: 0,
+  count: 1,
+  discussion: 120,
+  voting: 60,
+  until: 0,
+  since: 0,
+  choices: {},
+  chat: [],
+  log: [],
+  result: "",
+  lastTally: {},
 });
-const alive = (g: Game) => g.players.filter((p) => p.live);
-const traitors = (g: Game) => alive(g).filter((p) => p.bad);
-export const voters = (g: Game) =>
-  g.phase === "Night" ? traitors(g) : g.phase === "Council" ? alive(g) : [];
-export const maxBad = (n: number) => Math.max(1, Math.floor((n - 1) / 2));
-function check(ok: unknown, msg = "Move unavailable"): asserts ok {
+function requireMove(
+  ok: unknown,
+  msg = "That action is unavailable.",
+): asserts ok {
   if (!ok) throw Error(msg);
 }
 export function join(g: Game, key: string, name: string) {
-  check(typeof key === "string" && /^[a-f0-9]{32}$/.test(key));
-  let p = g.players.find((x) => x.key === key);
-  if (p) return p.id;
-  check(
+  requireMove(typeof key === "string" && /^[0-9a-f]{32}$/.test(key));
+  const old = g.players.find((x) => x.key === key);
+  if (old) return old.id;
+  requireMove(
     g.phase === "Lobby",
-    "Game in progress. Rejoin from the original browser.",
+    "Game in progress. Rejoin in your original browser.",
   );
-  check(g.players.length < 15, "Room full");
-  check(
+  requireMove(g.players.length < 15, "This room is full.");
+  requireMove(
     typeof name === "string" && name.trim() && name.length <= 18,
-    "Enter a name (1–18 characters).",
+    "Enter a name up to 18 characters.",
   );
-  check(
+  requireMove(
     !g.players.some((x) => x.name.toLowerCase() === name.trim().toLowerCase()),
-    "Name already taken",
+    "That name is already taken.",
   );
   const id = crypto.randomUUID();
-  g.players.push({ name: name.trim(), id, key, live: true, hand: [] });
-  g.rev++;
+  g.players.push({ id, key, name: name.trim(), live: true });
   return id;
 }
-function say(g: Game, s: string) {
-  g.log = [s, ...g.log].slice(0, 40);
+function randomIndex(n: number) {
+  const limit = 2 ** 32 - (2 ** 32 % n);
+  let value;
+  do value = crypto.getRandomValues(new Uint32Array(1))[0];
+  while (value >= limit);
+  return value % n;
 }
-function bank(g: Game, n: number) {
-  g.bank = Math.max(0, g.bank + n);
+function assign(g: Game) {
+  const roles: Role[] = Array(g.players.length).fill("Civilian");
+  roles.fill("Mafia", 0, g.count);
+  roles[g.count] = "Healer";
+  roles[g.count + 1] = "Police";
+  for (const p of g.players)
+    p.role = roles.splice(randomIndex(roles.length), 1)[0];
 }
-function win(g: Game) {
-  const t = traitors(g).length;
-  const reason = !t
-    ? "All traitors exposed"
-    : g.bank >= g.goal
-      ? "Vault filled"
-      : 2 * t >= alive(g).length
-        ? "Traitors control the fort"
-        : "";
-  if (reason) {
-    g.phase = "Final";
-    g.winner = t && g.bank < g.goal ? "Traitors" : "Civilians";
-    say(g, reason);
-    return true;
-  }
-}
-function round(g: Game) {
-  g.round++;
-  g.phase = "Draw";
-  g.skip = g.bonus = false;
-  for (const p of g.players) p.ward = p.echo = false;
-  g.order = shuffle(alive(g).map((p) => p.id));
-  say(g, "Round " + g.round + " • Turns shuffled");
-}
-function start(g: Game) {
-  const n = g.players.length;
-  check(n >= 4, "Need 4 players");
-  const ids = shuffle(g.players.map((p) => p.id)).slice(0, g.count);
-  g.goal = 4 * n;
-  g.pile = [];
-  g.bin = [];
-  for (let i = 0; i < n; i++)
-    g.pile.push(
-      "silver",
-      "silver",
-      "gold",
-      "gold",
-      "ruby",
-      "ward",
-      "torch",
-      "echo",
-      "mist",
-      "key",
-    );
-  shuffle(g.pile);
-  for (const p of g.players) {
-    p.bad = ids.includes(p.id);
-    p.hand = g.pile.splice(-3) as Card[];
-    p.note = "";
-  }
-  g.pile.push(
-    ...shuffle(Object.keys(events) as Special[]).slice(0, Math.ceil(n / 2)),
-    ...Array.from(
-      { length: Math.floor(n / 3) },
-      () => shuffle(Object.keys(events) as Special[])[0],
-    ),
+export const night = (phase: Phase) =>
+  ["Nightfall", "Mafia", "Healer", "Police"].includes(phase);
+const alive = (g: Game) => g.players.filter((p) => p.live);
+function actors(g: Game) {
+  return alive(g).filter(
+    (p) => g.phase === "Voting" || g.phase === "Briefing" || p.role === g.phase,
   );
-  shuffle(g.pile);
-  round(g);
 }
-function isEvent(c: Card | Special): c is Special {
-  return c in events;
+function validTarget(g: Game, p: Player, t: Player) {
+  if (!t.live) return false;
+  if (g.phase === "Healer") return true;
+  if (g.phase === "Mafia") return t.role !== "Mafia";
+  return (g.phase === "Police" || g.phase === "Voting") && t.id !== p.id;
 }
-function draw(g: Game, p: Player) {
-  if (!g.pile.length) {
-    g.pile = shuffle(g.bin);
-    g.bin = [];
-    say(g, "Discard pile reshuffled");
-  }
-  const c = g.pile.pop()!;
-  if (isEvent(c)) {
-    g.bin.push(c);
-    g.event = c;
-    g.phase = "Event";
-    if (c === "eclipse") bank(g, -2);
-    if (c === "caravan") bank(g, 2);
-    if (c === "dawn") g.skip = true;
-    if (c === "rain") g.bonus = true;
-    if (c === "storm") g.players.forEach((x) => (x.ward = false));
-    say(g, p.name + " drew " + events[c].join(" • "));
-  } else {
-    p.hand.push(c);
-    g.phase = "Choose";
-  }
+function tally(g: Game) {
+  const totals: Record<string, number> = {};
+  for (const id of Object.values(g.choices)) totals[id] = (totals[id] ?? 0) + 1;
+  return totals;
 }
-function exclude(g: Game, p: Player) {
-  p.live = false;
-  g.bin.push(...p.hand);
-  p.hand = [];
-  say(g, p.name + " is out • " + (p.bad ? "Traitor" : "Civilian"));
+function leader(g: Game) {
+  const votes = Object.entries(tally(g)).sort((a, b) => b[1] - a[1]);
+  return votes.length && votes[0][1] !== votes[1]?.[1]
+    ? votes[0][0]
+    : undefined;
 }
-function resolve(g: Game) {
-  const night = g.phase === "Night",
-    scores = new Map();
-  for (const p of voters(g)) {
-    const id = g.votes[p.id];
-    if (id) scores.set(id, (scores.get(id) || 0) + (!night && p.echo ? 2 : 1));
-  }
-  const top = Math.max(...scores.values());
-  const list = alive(g).filter((p) => scores.get(p.id) === top);
-  if (list.length !== 1)
-    say(
-      g,
-      night
-        ? "No clear target • everyone survived"
-        : "No clear leader • nobody expelled",
-    );
-  else if (night && list[0].ward) say(g, "A ward stopped the night attack");
-  else exclude(g, list[0]);
-  g.votes = {};
-  if (win(g)) return;
-  if (night || g.skip) round(g);
-  else g.phase = "Night";
-}
-export function move(g: Game, id: string, a: Action) {
-  check(a.rev === g.rev, "Table changed. Try again.");
-  const host = id === "host",
-    p = g.players.find((x) => x.id === id),
-    t = a.type;
-  const target = g.players.find((x) => x.id === a.target);
-  if (host && t === "reset") {
-    const players = g.players.map(({ name, id, key }) => ({
-      name,
-      id,
-      key,
-      live: true,
-      hand: [],
-    }));
-    const fresh = { ...make(g.code), players, count: g.count, rev: g.rev };
-    delete g.winner;
-    delete g.event;
-    delete g.skip;
-    delete g.bonus;
-    Object.assign(g, fresh);
-  } else if (g.phase === "Lobby") {
-    check(host);
-    if (t === "count") {
-      check(
-        a.n !== undefined &&
-          Number.isInteger(a.n) &&
-          a.n >= 1 &&
-          a.n <= maxBad(g.players.length),
-      );
-      g.count = a.n;
-    } else if (t === "remove") {
-      check(target);
-      g.players = g.players.filter((x) => x !== target);
-      g.count = Math.min(g.count, maxBad(g.players.length));
-    } else {
-      check(t === "start");
-      start(g);
-    }
-  } else if (["Council", "Night"].includes(g.phase)) {
-    if (host) {
-      check(t === "close");
-      resolve(g);
-    } else {
-      check(
-        t === "vote" &&
-          p &&
-          voters(g).includes(p) &&
-          !g.votes[id] &&
-          target?.live &&
-          target !== p &&
-          !(g.phase === "Night" && target.bad),
-      );
-      g.votes[id] = target.id;
-      if (voters(g).every((x) => g.votes[x.id])) resolve(g);
-      else return; // concurrent ballots use the same phase revision
-    }
-  } else {
-    const active = g.players.find((x) => x.id === g.order?.[0]);
-    check(active && (host || p === active));
-    if (g.phase === "Event") {
-      check(t === "continue");
-      g.event = null;
-      if (!win(g)) draw(g, active);
-    } else if (g.phase === "Draw") {
-      check(t === "draw");
-      draw(g, active);
-    } else {
-      check(
-        g.phase === "Choose" &&
-          ["play", "discard"].includes(t) &&
-          a.i !== undefined &&
-          Number.isInteger(a.i) &&
-          a.i >= 0 &&
-          a.i < 4,
-      );
-      const c = active.hand[a.i];
-      if (t === "play") {
-        if (c === "torch") {
-          check(target?.live && target !== active, "Select another player");
-          active.note =
-            target.name +
-            " holds " +
-            cards[shuffle([...target.hand])[0]][0] +
-            " • Round " +
-            g.round;
-        }
-        if (c === "echo" || c === "ward") active[c] = true;
-        if (c === "mist") bank(g, -1);
-        if (c === "key") bank(g, g.bank >= 3 ? 2 : 1);
-        const value = cards[c][2];
-        if (value) bank(g, value + Number(g.bonus));
-        say(g, active.name + " played " + cards[c][0]);
-      } else say(g, active.name + " discarded face down");
-      g.bin.push(...active.hand.splice(a.i, 1));
-      g.order.shift();
-      if (!win(g)) g.phase = g.order.length ? "Draw" : "Council";
-    }
-  }
+function enter(g: Game, phase: Phase, seconds: number, now: number) {
+  g.phase = phase;
+  g.since = now;
+  g.until = seconds ? now + seconds * 1000 : 0;
   g.rev++;
+  g.choices = {};
+  g.victim = undefined;
+}
+function nextNight(g: Game, now: number) {
+  g.round++;
+  g.attack = undefined;
+  g.save = undefined;
+  g.chat = [];
+  enter(g, "Nightfall", 5, now);
+}
+function resolve(g: Game, day: boolean, now: number) {
+  const id = day ? leader(g) : g.attack !== g.save ? g.attack : undefined;
+  const victim = g.players.find((p) => p.id === id);
+  if (day) g.lastTally = tally(g);
+  enter(g, day ? "Verdict" : "Dawn", 8, now);
+  if (victim) {
+    victim.live = false;
+    g.victim = victim.id;
+    g.result = day
+      ? victim.name + " was voted out. Role: " + victim.role + "."
+      : victim.name + " was killed during the night.";
+  } else
+    g.result = day
+      ? "No clear vote. Nobody was eliminated."
+      : "Everyone survived the night.";
+  g.log.unshift((day ? "Day " : "Night ") + g.round + " · " + g.result);
+  g.log = g.log.slice(0, 12);
+  const living = alive(g),
+    mafia = living.filter((p) => p.role === "Mafia").length;
+  if (!mafia) g.winner = "Town";
+  else if (mafia * 2 >= living.length) g.winner = "Mafia";
+}
+function investigateOrResolve(g: Game, now: number) {
+  if (alive(g).some((p) => p.role === "Police")) enter(g, "Police", 30, now);
+  else resolve(g, false, now);
+}
+function advance(g: Game, now: number) {
+  switch (g.phase) {
+    case "Briefing":
+      nextNight(g, now);
+      break;
+    case "Nightfall":
+      enter(g, "Mafia", 60, now);
+      break;
+    case "Mafia":
+      g.attack = leader(g);
+      if (alive(g).some((p) => p.role === "Healer"))
+        enter(g, "Healer", 30, now);
+      else investigateOrResolve(g, now);
+      break;
+    case "Healer":
+      g.save = leader(g);
+      investigateOrResolve(g, now);
+      break;
+    case "Police":
+      resolve(g, false, now);
+      break;
+    case "Dawn":
+    case "Verdict":
+      if (g.winner) enter(g, "Final", 0, now);
+      else if (g.phase === "Dawn") enter(g, "Discussion", g.discussion, now);
+      else nextNight(g, now);
+      break;
+    case "Discussion":
+      enter(g, "Voting", g.voting, now);
+      break;
+    case "Voting":
+      resolve(g, true, now);
+      break;
+  }
+}
+export function tick(g: Game, now = Date.now()) {
+  if (!g.until || now < g.until) return false;
+  // Resume with a full turn after background suspension instead of skipping players.
+  advance(g, now);
+  return true;
+}
+export function move(g: Game, id: string, a: Action, now = Date.now()) {
+  requireMove(
+    a.rev === g.rev && (!g.until || now < g.until),
+    "The phase has changed.",
+  );
+  const host = id === "host",
+    p = g.players.find((x) => x.id === id);
+  if (host) {
+    if (g.phase === "Lobby") {
+      if (a.type === "start") {
+        requireMove(
+          g.players.length >= 4,
+          "At least four players are required.",
+        );
+        assign(g);
+        enter(g, "Briefing", 25, now);
+      } else if (a.type === "count") {
+        requireMove(
+          a.n !== undefined &&
+            Number.isInteger(a.n) &&
+            a.n >= 1 &&
+            a.n <= maxBad(g.players.length),
+        );
+        g.count = a.n;
+      } else if (a.type === "discussion" || a.type === "voting") {
+        requireMove(a.n !== undefined && timers.includes(a.n));
+        g[a.type] = a.n;
+      } else {
+        requireMove(
+          a.type === "remove" && g.players.some((x) => x.id === a.target),
+        );
+        g.players = g.players.filter((x) => x.id !== a.target);
+        g.count = Math.min(g.count, maxBad(g.players.length));
+      }
+    } else if (g.phase === "Final" && a.type === "again") {
+      const seats = g.players.map(({ id, key, name }) => ({
+        id,
+        key,
+        name,
+        live: true,
+      }));
+      Object.assign(g, make(g.code), {
+        players: seats,
+        count: g.count,
+        discussion: g.discussion,
+        voting: g.voting,
+        rev: g.rev + 1,
+        winner: undefined,
+        attack: undefined,
+        save: undefined,
+      });
+    } else {
+      requireMove(
+        a.type === "close" &&
+          (g.phase === "Discussion" || g.phase === "Voting"),
+      );
+      advance(g, now);
+    }
+    return;
+  }
+  requireMove(p?.live && actors(g).includes(p));
+  if (a.type === "chat") {
+    requireMove(
+      g.phase === "Mafia" &&
+        typeof a.text === "string" &&
+        a.text.trim() &&
+        a.text.length <= 160,
+    );
+    g.chat.push({ name: p.name, text: a.text.trim() });
+    g.chat = g.chat.slice(-24);
+    return;
+  }
+  requireMove(!g.choices[p.id], "Your choice is locked.");
+  if (g.phase === "Briefing") {
+    requireMove(a.type === "ready");
+    g.choices[p.id] = p.id;
+  } else {
+    const target = g.players.find((x) => x.id === a.target);
+    requireMove(a.type === "choose" && target && validTarget(g, p, target));
+    g.choices[p.id] = target.id;
+    if (g.phase === "Police")
+      p.intel =
+        "Night " +
+        g.round +
+        " · " +
+        target.name +
+        " is " +
+        (target.role === "Mafia" ? "Mafia." : "not Mafia.");
+  }
+  if (actors(g).every((x) => g.choices[x.id])) advance(g, now);
 }
 export function view(
   g: Game,
   id: string,
-  online: { has(id: string): boolean },
+  online: { has: (id: string) => boolean },
+  now = Date.now(),
 ) {
   const host = id === "host",
-    me = g.players.find((p) => p.id === id);
-  check(host || me, "Seat removed");
-  const night = g.phase === "Night";
+    me = g.players.find((x) => x.id === id);
+  requireMove(host || me, "Seat removed.");
   const {
-    code,
     phase,
-    count,
+    code,
     round,
-    log,
+    discussion,
+    voting,
+    count,
     rev,
-    bank,
-    goal,
-    event,
-    skip,
-    bonus,
-    winner,
+    until,
+    since,
+    log,
+    result,
+    victim,
   } = g;
+  const active = !!me && actors(g).includes(me),
+    mafia = me?.live && me.role === "Mafia";
+  const showTeam = phase === "Mafia" && (host || mafia);
+  const totals =
+    phase === "Voting" || showTeam
+      ? tally(g)
+      : phase === "Verdict"
+        ? g.lastTally
+        : {};
+  const publicRole = phase === "Final";
   return {
-    code,
-    phase,
-    count,
-    round,
-    log,
-    rev,
-    bank,
-    goal,
-    event,
-    skip,
-    bonus,
-    winner,
     id,
-    active: g.order?.[0],
-    left: g.pile?.length,
-    used: g.bin?.length,
-    canVote: !!me && voters(g).includes(me) && !g.votes[id],
-    tally:
-      host || !night ? [Object.keys(g.votes).length, voters(g).length] : null,
-    players: g.players.map((p) => {
-      const show = host || p === me;
-      return {
-        name: p.name,
-        id: p.id,
-        online: online.has(p.id),
-        live: p.live,
-        ward: p.ward,
-        echo: p.echo,
-        bad:
-          show || !p.live || phase === "Final" || (me?.bad && p.bad)
-            ? p.bad
-            : undefined,
-        hand: show ? p.hand : undefined,
-        note: show ? p.note : undefined,
-        vote: host ? g.votes[p.id] : undefined,
-      };
-    }),
+    host,
+    phase,
+    code,
+    round,
+    discussion,
+    voting,
+    count,
+    rev,
+    until,
+    since,
+    now,
+    log,
+    result,
+    victim,
+    winner: publicRole ? g.winner : undefined,
+    role: me?.role,
+    intel: me?.live ? me.intel : undefined,
+    dead: !!me && !me.live,
+    active,
+    locked: !!g.choices[id],
+    chat: showTeam ? g.chat : undefined,
+    canChat: !!mafia && phase === "Mafia" && actors(g).length > 1,
+    progress:
+      host || active || phase === "Voting" || phase === "Briefing"
+        ? Object.keys(g.choices).length
+        : undefined,
+    required:
+      host || active || phase === "Voting" || phase === "Briefing"
+        ? actors(g).length
+        : undefined,
+    players: g.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      live: p.live,
+      online: online.has(p.id),
+      role:
+        host ||
+        me === p ||
+        publicRole ||
+        (mafia && p.role === "Mafia") ||
+        (!p.live && p.id === victim && phase === "Verdict")
+          ? p.role
+          : undefined,
+      target: !!me && active && !g.choices[id] && validTarget(g, me, p),
+      votes: totals[p.id] ?? 0,
+      choice: host || showTeam || me === p ? g.choices[p.id] : undefined,
+      intel: host ? p.intel : undefined,
+    })),
   };
 }
+export type Table = ReturnType<typeof view>;

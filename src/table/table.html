@@ -1,84 +1,118 @@
 <template id="table">
-  <div class="spread">
-    <label><slot name="name"></slot> • <slot name="code"></slot></label>
-    <span><slot name="round"></slot></span>
+  <slot name="sweep"></slot>
+  <div class="spread meta">
+    <label><slot name="name"></slot> · <slot name="code"></slot></label>
+    <span><slot name="count"></slot></span>
   </div>
-  <slot name="lobby"></slot>
-  <section data-show="started">
-    <div class="spread">
-      <label>Fort vault</label><b><slot name="bank"></slot></b>
+  <div class="board">
+    <div class="stack">
+      <slot name="lobby"></slot>
+      <section class="out" data-show="dead">
+        <label>Eliminated</label>
+        <h2>You are out</h2>
+        <p>
+          You were <slot name="role"></slot>. Watch in silence until the game
+          ends.
+        </p>
+      </section>
+      <section class="scene" data-show="started">
+        <div class="spread">
+          <label><slot name="round"></slot></label>
+          <slot name="clock"></slot>
+        </div>
+        <h2 aria-live="polite"><slot name="title"></slot></h2>
+        <p><slot name="instruction"></slot></p>
+        <p class="report" data-show="report"><slot name="report"></slot></p>
+        <slot name="secret"></slot>
+        <button data-show="ready" data-action="ready">Ready</button>
+        <p data-show="locked" class="locked"><slot name="locked"></slot></p>
+        <small data-show="progress"><slot name="progress"></slot></small>
+        <slot name="chat"></slot>
+        <div class="targets" data-show="options">
+          <slot name="targets"></slot>
+        </div>
+        <button data-show="close" data-action="close">
+          <slot name="close"></slot>
+        </button>
+        <button data-show="again" data-action="again">Play again</button>
+      </section>
+      <section data-show="results">
+        <label><slot name="votesTitle"></slot></label>
+        <slot name="votes"></slot>
+      </section>
+      <details data-show="news" open>
+        <summary>City reports</summary>
+        <slot name="log"></slot>
+      </details>
     </div>
-    <progress data-bind="vault"></progress>
-    <small><slot name="deck"></slot></small>
-    <details data-show="role">
-      <summary><slot name="peek"></slot></summary>
-      <h2><slot name="role"></slot></h2>
-      <p data-show="team">Team • <slot name="team"></slot></p>
-    </details>
-  </section>
-  <section data-show="final">
-    <label>Game over</label>
-    <h2><slot name="winner"></slot> win</h2>
-    <p><slot name="reason"></slot></p>
-    <button data-show="host" data-action="reset">Play again</button>
-  </section>
-  <section data-show="turn">
-    <label><slot name="turn"></slot></label>
-    <div class="event" data-show="event">
-      <label>✦ Public event ✦</label>
-      <h2><slot name="event"></slot></h2>
-      <p><slot name="effect"></slot></p>
-    </div>
-    <h2 data-show="prompt"><slot name="prompt"></slot></h2>
-    <button data-show="draw" data-action="draw">
-      <slot name="draw"></slot>
-    </button>
-    <slot name="hand"></slot>
-  </section>
-  <slot name="vote"></slot>
-  <section data-show="watch"><slot name="watch"></slot></section>
-  <details open data-show="started">
-    <summary>Table news</summary>
-    <slot name="log"></slot>
+    <aside class="stack">
+      <section>
+        <label><slot name="roster"></slot></label>
+        <slot name="players"></slot>
+        <p data-show="empty">Send your invitation to fill the room.</p>
+      </section>
+      <details data-show="reconnect">
+        <summary>Reconnect a player</summary>
+        <slot name="invite"></slot>
+      </details>
+    </aside>
+  </div>
+</template>
+<template id="secret">
+  <details class="secret">
+    <summary>Check my role</summary>
+    <h2><slot name="role"></slot></h2>
+    <p><slot name="description"></slot></p>
+    <p data-show="team">Your team · <slot name="team"></slot></p>
+    <p data-show="intel"><slot name="intel"></slot></p>
   </details>
-  <section>
-    <label>Players • <slot name="count"></slot></label>
-    <slot name="players"></slot>
-    <p data-show="empty">Share an invite to fill the seats.</p>
-  </section>
-  <details data-show="reconnect">
-    <summary>Reconnect a player</summary>
-    <slot name="invite"></slot>
-  </details>
-  <button data-show="end" class="sub" data-action="end">Return to lobby</button>
 </template>
 <template id="person">
   <div class="person">
     <div class="spread">
       <span><i data-bind="dot"></i><slot name="name"></slot></span>
-      <button class="small sub" data-show="remove" data-action="remove">
+      <button data-show="remove" data-action="remove" class="sub small">
         Remove
       </button>
       <small data-show="status"><slot name="status"></slot></small>
     </div>
-    <small data-show="private"><slot name="hand"></slot></small>
+    <small data-show="action"><slot name="action"></slot></small>
+    <small data-show="intel"><slot name="intel"></slot></small>
+  </div>
+</template>
+<template id="clock"
+  ><time data-bind="time"><slot name="left"></slot></time
+></template>
+<template id="target"
+  ><button class="sub" data-action="select"><slot name="name"></slot></button
+></template>
+<template id="vote">
+  <div class="tally">
+    <div class="spread">
+      <span><slot name="name"></slot></span><b><slot name="total"></slot></b>
+    </div>
+    <progress data-bind="total"></progress>
   </div>
 </template>
 <template id="news"
   ><p><slot name="text"></slot></p
 ></template>
-<template id="ballot">
-  <section>
-    <h2><slot name="title"></slot></h2>
-    <p><slot name="instructions"></slot></p>
-    <small data-show="tally"><slot name="tally"></slot> ballots received</small>
-    <slot name="options"></slot>
-    <small data-show="waiting">Waiting for results…</small>
-    <button class="sub" data-show="host" data-action="close">
-      Close voting early
-    </button>
-  </section>
+<template id="sweep"><div class="sweep" aria-hidden="true"></div></template>
+<template id="chat">
+  <div class="chat">
+    <label>Private Mafia channel</label>
+    <div class="messages" data-show="messages">
+      <slot name="messages"></slot>
+    </div>
+    <p data-show="plan"><slot name="plan"></slot></p>
+    <div class="composer" data-show="write">
+      <input
+        aria-label="Mafia message"
+        placeholder="Discuss a target…"
+        maxlength="160"
+        data-bind="input"
+      />
+      <button class="small" data-action="send" data-bind="send">Send</button>
+    </div>
+  </div>
 </template>
-<template id="vote"
-  ><button class="sub" data-action="vote"><slot name="name"></slot></button
-></template>

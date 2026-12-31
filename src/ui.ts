@@ -5,7 +5,7 @@ import type { Action } from "./game";
 export type Run = (fn: () => unknown) => Promise<void>;
 export type Act = (
   type: Action["type"],
-  options?: Pick<Action, "n" | "target" | "i">,
+  options?: Pick<Action, "n" | "target" | "text">,
 ) => Promise<void>;
 interface Bindings {
   slots?: Record<string, ReactNode>;
@@ -15,6 +15,7 @@ interface Bindings {
 }
 const aliases: Record<string, string> = {
   class: "className",
+  for: "htmlFor",
   maxlength: "maxLength",
   inputmode: "inputMode",
   playsinline: "playsInline",
@@ -53,11 +54,7 @@ export function render(
     if (action) {
       const handler = actions[action];
       if (!handler) throw Error("Unknown action " + action + " in " + id);
-      if (
-        el.localName === "button" &&
-        !el.classList.contains("plain") &&
-        !el.classList.contains("card")
-      ) {
+      if (el.localName === "button" && !el.classList.contains("plain")) {
         const variant = el.className || "primary";
         delete attr.className;
         const button = {

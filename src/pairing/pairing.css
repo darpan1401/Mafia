@@ -7,3 +7,18 @@ video,
   border-radius: 10px;
   align-self: center;
 }
+.qr {
+  display: block;
+  max-width: 380px;
+  margin: auto;
+}
+video {
+  display: block;
+  background: #100f20;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .qr,
+  video {
+    max-height: 75dvh;
+  }
+}

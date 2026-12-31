@@ -2,42 +2,39 @@
   <details>
     <summary><slot name="book"></slot> How to play</summary>
     <p>
-      <b>Join the game.</b> Open the host’s link, enter your name and tap
-      <b>Join room</b>. To pair offline, connect to the same Wi-Fi network.
-      The host moderates the game and can see every role. Keep the host’s
-      screen private, the tab open and the device awake.
+      <b>Gather the town.</b> Invite 4–15 players and one host. The host can see
+      all roles and should keep their screen private. Set the Mafia count and
+      the two daytime timers. Each game includes one Healer and one Police
+      officer.
     </p>
     <p>
-      <b>Civilians</b> win by filling the vault or voting out every traitor.
-      <b>Traitors</b> win when they equal or outnumber the remaining civilians.
-      Traitors can see who else is on their team.
+      <b>Check your role.</b> Everyone draws a fresh random role. Read yours
+      privately and tap Ready. When the wolf howls, close your eyes. Only look
+      at your screen when your role is called.
     </p>
     <p>
-      <b>On your turn,</b> draw a fourth card. Play one card for its effect
-      or discard it face down. Keep the other three. If you draw an event,
-      everyone sees it. Tap <b>Continue &amp; draw</b> to draw again.
-      Turn order changes each round. When the deck runs out, the game
-      reshuffles the discard pile.
-    </p>
-    <slot name="cards"></slot>
-    <p>
-      <b>Council.</b> After everyone takes a turn, discuss your suspicions.
-      Each remaining player votes in secret. The player with the most votes
-      is out and their role is revealed.
+      <b>Mafia.</b> Discuss a target in the private chat. Each living member
+      locks one choice. The most votes decide the attack. A tie means no attack.
     </p>
     <p>
-      <b>Night.</b> Traitors secretly vote for a civilian to attack. A Ward
-      can block the attack. A tie at Council or at night means nobody is out.
-      Ward and Echo last one round. Playing the same effect twice gives no
-      extra benefit.
+      <b>Healer.</b> Protect one living player, including yourself. If you
+      protect the target, nobody dies.
     </p>
     <p>
-      Eliminated players can watch the rest of the game. If a player disconnects,
-      the host can take their turn or close voting early using the votes already
-      cast. Rejoin from the same browser to recover your seat.
+      <b>Police.</b> Check one other player. Only you and the host can see
+      whether they belong to the Mafia. Each night action has a time limit. A
+      missed choice is skipped.
+    </p>
+    <p>
+      <b>Daybreak.</b> Open your eyes. Discuss the night, then vote. Everyone
+      sees the totals. Voting ends when all living players vote, time expires or
+      the host closes it. Ties spare everyone. A voted-out player’s role is
+      revealed.
+    </p>
+    <p>
+      <b>Victory.</b> The town wins when all Mafia are out. The Mafia win when
+      they equal or outnumber the rest of the town. Eliminated players can only
+      watch.
     </p>
   </details>
-</template>
-<template id="rule">
-  <p><b><slot name="name"></slot></b> • <slot name="description"></slot></p>
 </template>
