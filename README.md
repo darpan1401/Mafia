@@ -29,31 +29,29 @@ All other player seats become civilians.
 
 ## Play
 
-1. Each player opens **Check my role** in private, remembers their role,
-   closes the role panel, and taps **Ready**. When all players are ready, the
-   night begins. If the briefing timer expires, the game continues.
-2. The night starts with a five-second wolf howl. The host asks everyone to
-   close their eyes, then calls the Mafia, Healer and Police in turn. Screens
-   change to the night theme.
-3. Living Mafia members choose a victim privately. When there is more than
-   one Mafia member, they can coordinate in the private Mafia chat. The player
-   with the most Mafia choices becomes the target. A tie means no attack.
-4. The Healer chooses one living player to protect, including themselves.
-   The Police chooses another player and privately learns whether that person
-   is Mafia. The host and the Police are the only people who can see that
-   investigation result.
-5. At dawn everyone opens their eyes. If someone was killed, all connected
-   devices play the elimination sound and show a red sweep. The eliminated
-   player sees a red screen and can only watch. The screen reveals the
-   eliminated player's role.
-6. Players discuss. The host-selected discussion timer can be ended early.
-   During voting, each living player votes once. Everyone sees live vote
-   totals. The vote closes after the last ballot, when its timer expires, or
-   when the host closes it. The player with the most votes is eliminated and
-   their role is revealed. A tie means nobody is eliminated.
-7. The town wins after all Mafia are eliminated. The Mafia wins when Mafia
-   members equal or outnumber the other living players. **Play again** assigns
-   fresh random roles to the same seats.
+1. A room needs at least 4 and at most 15 players. Every player opens
+   **Check my role** privately to see their randomly assigned role.
+2. The host starts the game and Night begins immediately. A siren and a
+   five-second wolf howl play while every connected screen gently pulses. The
+   night action lasts exactly 10 seconds.
+3. Living Mafia members tap a target from the player list. Their target ticks
+   update live for the Mafia team and the moderator. All living Mafia must
+   tick the same target within 10 seconds. If anyone misses or chooses a
+   different target, everyone survives that night.
+4. During the same 10 seconds, the Healer can protect one living player and
+   the Police can inspect one other player. The Police learns privately if
+   that player is Mafia. A successful heal prevents the attack.
+5. When Night ends, a short attack sound plays if someone was killed and all
+   screens show a red sweep. The eliminated player's screen stays red and
+   read-only. Discussion begins after the night result.
+6. The host-selected discussion timer can be ended early. During voting, each
+   living player votes once and everyone sees live totals. Voting closes when
+   all living players vote, its timer expires, or the host closes it. The
+   player with the most votes is eliminated and their role is revealed. A tie
+   means nobody is eliminated.
+7. The town wins after all Mafia are eliminated. The Mafia win when all
+   non-Mafia players are eliminated. **Play again** assigns fresh random roles
+   to the same seats.
 
 Sounds begin after a player has interacted with the app. Players can mute or
 restore sound from the game header. The sound files are included in the app

@@ -1,30 +1,21 @@
-import {
-  createElement as h,
-  useState,
-  useEffect,
-  type ChangeEvent,
-  type KeyboardEvent,
-} from "react";
-import { night, type Table, type Phase, type Role } from "../game";
+import { createElement as h, useEffect, useState } from "react";
+import { night, type Phase, type Role, type Table } from "../game";
 import { render, type Act, type Run } from "../ui";
 import { invite } from "../pairing/pairing";
 import { lobby } from "../lobby/lobby";
 import type { Network } from "../network";
 
 const guide: Record<Role, string> = {
-  Mafia: "Choose a victim with your team. Reach parity with the town to win.",
-  Healer: "Protect one person each night. You may protect yourself.",
+  Mafia:
+    "Pick a living non-Mafia target. Your team's target ticks are visible to Mafia.",
+  Healer: "Protect one living person each night. You may protect yourself.",
   Police:
     "Investigate one other player each night to learn whether they are Mafia.",
   Civilian: "Listen for contradictions and vote out the Mafia.",
 };
 const title: Record<Phase, string> = {
   Lobby: "Lobby",
-  Briefing: "Secret identities",
-  Nightfall: "Night falls",
-  Mafia: "Mafia, wake up",
-  Healer: "Healer, wake up",
-  Police: "Police, wake up",
+  Night: "Night operation",
   Dawn: "Daybreak",
   Discussion: "Discussion",
   Voting: "Town vote",
@@ -32,39 +23,21 @@ const title: Record<Phase, string> = {
   Final: "Game over",
 };
 function instructions(t: Table) {
-  if (
-    t.dead &&
-    ["Mafia", "Healer", "Police", "Voting", "Discussion"].includes(t.phase)
-  )
-    return "Spectating · Wait for the remaining players.";
-  const waiting = "Keep your eyes closed. Wait for the host to call your role.";
+  if (t.dead && ["Night", "Voting", "Discussion"].includes(t.phase))
+    return "Spectating · You can follow the game, but cannot act.";
   switch (t.phase) {
-    case "Briefing":
-      return t.host
-        ? "Let everyone check their role in private. Night begins when all are ready or time runs out."
-        : "Open your role privately, hide it and tap Ready.";
-    case "Nightfall":
-      return "Everyone, close your eyes. Wait for your turn.";
-    case "Mafia":
-      return t.host
-        ? "Ask the Mafia to open their eyes and agree on one target."
-        : t.active
-          ? "Choose one victim. The most votes decide the attack. A tie spares everyone."
-          : waiting;
-    case "Healer":
-      return t.host
-        ? "Ask the Mafia to close their eyes. Call the Healer."
-        : t.active
-          ? "Who will you protect tonight? You can choose yourself."
-          : waiting;
-    case "Police":
-      return t.host
-        ? "Only the Police should open their eyes now."
-        : t.active
-          ? "Choose someone to investigate. Check your role for the result at dawn."
-          : waiting;
+    case "Night":
+      if (t.host)
+        return "Ten seconds. Mafia target ticks are visible only to Mafia and the moderator.";
+      if (t.role === "Mafia")
+        return "All living Mafia must tick the same target within 10 seconds. Your team's ticks update live. A missed or different tick means everyone survives the night.";
+      if (t.role === "Healer")
+        return "Choose one living player to protect during the ten-second night.";
+      if (t.role === "Police")
+        return "Choose one other player to investigate during the ten-second night.";
+      return "The night action is underway. Discussion starts after the outcome.";
     case "Dawn":
-      return "Everyone, open your eyes.";
+      return "The night outcome is shown to everyone. Discussion follows.";
     case "Discussion":
       return "Share your suspicions. Who is hiding something?";
     case "Voting":
@@ -100,45 +73,9 @@ function Clock({ t }: { t: Table }) {
 }
 const nameOf = (t: Table, id?: string) =>
   t.players.find((p) => p.id === id)?.name;
-function Chat({ t, act }: { t: Table; act: Act }) {
-  const [text, setText] = useState("");
-  const send = () => {
-    if (text.trim()) {
-      act("chat", { text: text.trim() });
-      setText("");
-    }
-  };
-  const plan = t.players
-    .filter((p) => p.choice)
-    .map((p) => p.name + " → " + nameOf(t, p.choice))
-    .join(" · ");
-  return render("chat", {
-    slots: {
-      plan,
-      messages: t.chat
-        ?.slice()
-        .reverse()
-        .map((m, i) =>
-          render("news", { slots: { text: m.name + " · " + m.text } }, i),
-        ),
-    },
-    show: { plan, write: t.canChat, messages: t.chat?.length },
-    props: {
-      input: {
-        value: text,
-        onChange: (e: ChangeEvent<HTMLInputElement>) =>
-          setText(e.currentTarget.value),
-        onKeyDown: (e: KeyboardEvent) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) send();
-        },
-      },
-      send: { disabled: !text.trim() },
-    },
-    actions: { send },
-  });
-}
 function roster(t: Table, act: Act) {
   const remove = t.host && t.phase === "Lobby";
+  const team = t.role === "Mafia" && t.phase === "Night";
   return t.players.map((p) => {
     const status = [
       !p.live && "Out",
@@ -148,10 +85,8 @@ function roster(t: Table, act: Act) {
       .filter(Boolean)
       .join(" · ");
     const action =
-      t.host && p.choice
-        ? t.phase === "Briefing"
-          ? "Ready"
-          : "Selected " + nameOf(t, p.choice)
+      (t.host || (team && p.role === "Mafia")) && p.choice
+        ? "Selected " + nameOf(t, p.choice)
         : undefined;
     return render(
       "person",
@@ -201,29 +136,39 @@ interface Props {
 export function TableScreen({ table: t, act, net, run, cloud }: Props) {
   const { phase, host, players } = t;
   const started = phase !== "Lobby",
-    brief = phase === "Briefing",
     poll = phase === "Voting",
     finished = phase === "Final";
   const invitation = host && invite(t.code, net, run, cloud);
   const candidates = players.filter((p) => p.target),
-    living = players.filter((p) => p.live);
+    living = players.filter((p) => p.live),
+    mafiaView = host || t.role === "Mafia";
   const verb =
-    phase === "Mafia"
-      ? "Attack"
-      : phase === "Healer"
+    phase === "Night"
+      ? t.role === "Healer"
         ? "Protect"
-        : phase === "Police"
+        : t.role === "Police"
           ? "Investigate"
-          : "Vote out";
+          : "Target"
+      : "Vote out";
   const choices = candidates.map((p) =>
     render(
       "target",
       {
-        slots: { name: p.name },
+        slots: {
+          name: p.name,
+          mark: p.choice ? "✓" : "",
+          votes: p.votes + (p.votes === 1 ? " Mafia tick" : " Mafia ticks"),
+        },
+        show: {
+          votes: phase === "Night" && mafiaView && p.votes > 0,
+        },
+        props: { button: { className: p.choice ? "sub selected" : "sub" } },
         actions: {
-          select: () =>
-            confirm(verb + " " + p.name + "?") &&
-            act("choose", { target: p.id }),
+          select: () => {
+            if (phase !== "Night" && !confirm(verb + " " + p.name + "?"))
+              return;
+            void act("choose", { target: p.id });
+          },
         },
       },
       p.id,
@@ -263,8 +208,8 @@ export function TableScreen({ table: t, act, net, run, cloud }: Props) {
       dead: t.dead,
       empty: !players.length,
       report: latest,
-      ready: brief && t.active && !t.locked,
-      locked: t.locked,
+      locked: !!mine?.choice && !(phase === "Night" && t.role === "Mafia"),
+      team: phase === "Night" && t.role === "Mafia",
       progress: !!t.required && t.progress !== undefined,
       options: choices.length,
       close,
@@ -281,24 +226,20 @@ export function TableScreen({ table: t, act, net, run, cloud }: Props) {
         ? living.length + " alive"
         : players.length + " / 15 players",
       lobby: !started && lobby(t, act, invitation),
-      round: brief
-        ? "Role assignment"
-        : (night(phase) ? "Night " : "Day ") + t.round,
+      round: (night(phase) ? "Night " : "Day ") + t.round,
       clock: t.until ? h(Clock, { t, key: "clock-" + t.rev }) : null,
       title: finished ? t.winner + " wins" : title[phase],
       instruction: instructions(t),
       report: t.result,
       secret: privateRole(t),
       role: t.role,
-      locked: brief
-        ? "Ready. Close your eyes."
-        : "Locked · " + nameOf(t, mine?.choice),
-      progress:
-        t.progress +
-        " / " +
-        t.required +
-        (brief ? " ready" : " choices locked"),
-      chat: t.chat && (t.canChat || host) ? h(Chat, { t, act }) : null,
+      locked:
+        phase === "Night" && t.role === "Mafia" && mine?.choice
+          ? "Your current tick: " +
+            nameOf(t, mine.choice) +
+            " · You can change it."
+          : "Choice saved · " + nameOf(t, mine?.choice),
+      progress: t.progress + " / " + t.required + " Mafia ticks",
       targets: choices,
       close: poll ? "Close voting now" : "End discussion",
       votesTitle: poll ? "Live votes" : "Final vote count",
@@ -309,7 +250,6 @@ export function TableScreen({ table: t, act, net, run, cloud }: Props) {
       invite: invitation,
     },
     actions: {
-      ready: () => act("ready"),
       close: () => act("close"),
       again: () => act("again"),
     },

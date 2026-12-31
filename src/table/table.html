@@ -11,8 +11,8 @@
         <label>Eliminated</label>
         <h2>You are out</h2>
         <p>
-          You were <slot name="role"></slot>. Watch in silence until the game
-          ends.
+          You were <slot name="role"></slot>. You can watch, but cannot vote or
+          use night actions.
         </p>
       </section>
       <section class="scene" data-show="started">
@@ -24,10 +24,11 @@
         <p><slot name="instruction"></slot></p>
         <p class="report" data-show="report"><slot name="report"></slot></p>
         <slot name="secret"></slot>
-        <button data-show="ready" data-action="ready">Ready</button>
         <p data-show="locked" class="locked"><slot name="locked"></slot></p>
         <small data-show="progress"><slot name="progress"></slot></small>
-        <slot name="chat"></slot>
+        <p class="team-only" data-show="team">
+          Live target ticks shown here are private to Mafia.
+        </p>
         <div class="targets" data-show="options">
           <slot name="targets"></slot>
         </div>
@@ -83,9 +84,13 @@
 <template id="clock"
   ><time data-bind="time"><slot name="left"></slot></time
 ></template>
-<template id="target"
-  ><button class="sub" data-action="select"><slot name="name"></slot></button
-></template>
+<template id="target">
+  <button class="sub" data-bind="button" data-action="select">
+    <span><slot name="name"></slot></span>
+    <b class="target-mark"><slot name="mark"></slot></b>
+    <small data-show="votes"><slot name="votes"></slot></small>
+  </button>
+</template>
 <template id="vote">
   <div class="tally">
     <div class="spread">
@@ -98,21 +103,3 @@
   ><p><slot name="text"></slot></p
 ></template>
 <template id="sweep"><div class="sweep" aria-hidden="true"></div></template>
-<template id="chat">
-  <div class="chat">
-    <label>Private Mafia channel</label>
-    <div class="messages" data-show="messages">
-      <slot name="messages"></slot>
-    </div>
-    <p data-show="plan"><slot name="plan"></slot></p>
-    <div class="composer" data-show="write">
-      <input
-        aria-label="Mafia message"
-        placeholder="Discuss a target…"
-        maxlength="160"
-        data-bind="input"
-      />
-      <button class="small" data-action="send" data-bind="send">Send</button>
-    </div>
-  </div>
-</template>

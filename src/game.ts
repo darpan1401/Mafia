@@ -1,16 +1,6 @@
 export type Role = "Civilian" | "Mafia" | "Healer" | "Police";
 export type Phase =
-  | "Lobby"
-  | "Briefing"
-  | "Nightfall"
-  | "Mafia"
-  | "Healer"
-  | "Police"
-  | "Dawn"
-  | "Discussion"
-  | "Voting"
-  | "Verdict"
-  | "Final";
+  "Lobby" | "Night" | "Dawn" | "Discussion" | "Voting" | "Verdict" | "Final";
 type Player = {
   id: string;
   key: string;
@@ -19,7 +9,6 @@ type Player = {
   role?: Role;
   intel?: string;
 };
-type Message = { name: string; text: string };
 export interface Game {
   code: string;
   hostName?: string;
@@ -34,9 +23,6 @@ export interface Game {
   until: number;
   since: number;
   choices: Record<string, string>;
-  chat: Message[];
-  attack?: string;
-  save?: string;
   log: string[];
   result: string;
   victim?: string;
@@ -49,9 +35,7 @@ export interface Action {
     | "discussion"
     | "voting"
     | "start"
-    | "ready"
     | "choose"
-    | "chat"
     | "close"
     | "again"
     | "remove";
@@ -74,7 +58,6 @@ export const make = (code: string): Game => ({
   until: 0,
   since: 0,
   choices: {},
-  chat: [],
   log: [],
   result: "",
   lastTally: {},
@@ -121,27 +104,37 @@ function assign(g: Game) {
   for (const p of g.players)
     p.role = roles.splice(randomIndex(roles.length), 1)[0];
 }
-export const night = (phase: Phase) =>
-  ["Nightfall", "Mafia", "Healer", "Police"].includes(phase);
+export const night = (phase: Phase) => phase === "Night";
 const alive = (g: Game) => g.players.filter((p) => p.live);
 function actors(g: Game) {
   return alive(g).filter(
-    (p) => g.phase === "Voting" || g.phase === "Briefing" || p.role === g.phase,
+    (p) =>
+      g.phase === "Voting" ||
+      (g.phase === "Night" &&
+        (p.role === "Mafia" || p.role === "Healer" || p.role === "Police")),
   );
 }
 function validTarget(g: Game, p: Player, t: Player) {
   if (!t.live) return false;
-  if (g.phase === "Healer") return true;
-  if (g.phase === "Mafia") return t.role !== "Mafia";
-  return (g.phase === "Police" || g.phase === "Voting") && t.id !== p.id;
+  if (g.phase === "Night") {
+    if (p.role === "Healer") return true;
+    if (p.role === "Mafia") return t.role !== "Mafia";
+    return p.role === "Police" && t.id !== p.id;
+  }
+  return g.phase === "Voting" && t.id !== p.id;
 }
-function tally(g: Game) {
+function tally(g: Game, roles?: Role[]) {
   const totals: Record<string, number> = {};
-  for (const id of Object.values(g.choices)) totals[id] = (totals[id] ?? 0) + 1;
+  for (const p of g.players) {
+    if (p.live && (!roles || roles.includes(p.role!)) && g.choices[p.id]) {
+      const id = g.choices[p.id];
+      totals[id] = (totals[id] ?? 0) + 1;
+    }
+  }
   return totals;
 }
-function leader(g: Game) {
-  const votes = Object.entries(tally(g)).sort((a, b) => b[1] - a[1]);
+function leader(g: Game, roles?: Role[]) {
+  const votes = Object.entries(tally(g, roles)).sort((a, b) => b[1] - a[1]);
   return votes.length && votes[0][1] !== votes[1]?.[1]
     ? votes[0][0]
     : undefined;
@@ -156,16 +149,29 @@ function enter(g: Game, phase: Phase, seconds: number, now: number) {
 }
 function nextNight(g: Game, now: number) {
   g.round++;
-  g.attack = undefined;
-  g.save = undefined;
-  g.chat = [];
-  enter(g, "Nightfall", 5, now);
+  enter(g, "Night", 10, now);
 }
 function resolve(g: Game, day: boolean, now: number) {
-  const id = day ? leader(g) : g.attack !== g.save ? g.attack : undefined;
+  const livingMafia = g.players.filter((p) => p.live && p.role === "Mafia");
+  const mafiaTargets = livingMafia.map((p) => g.choices[p.id]).filter(Boolean);
+  const attack =
+    !day &&
+    livingMafia.length > 0 &&
+    mafiaTargets.length === livingMafia.length &&
+    mafiaTargets.every((id) => id === mafiaTargets[0])
+      ? mafiaTargets[0]
+      : undefined;
+  const healer = day
+    ? undefined
+    : g.players.find((p) => p.live && p.role === "Healer");
+  const id = day
+    ? leader(g)
+    : attack !== g.choices[healer?.id ?? ""]
+      ? attack
+      : undefined;
   const victim = g.players.find((p) => p.id === id);
   if (day) g.lastTally = tally(g);
-  enter(g, day ? "Verdict" : "Dawn", 8, now);
+  enter(g, day ? "Verdict" : "Dawn", day ? 8 : 3, now);
   if (victim) {
     victim.live = false;
     g.victim = victim.id;
@@ -181,31 +187,11 @@ function resolve(g: Game, day: boolean, now: number) {
   const living = alive(g),
     mafia = living.filter((p) => p.role === "Mafia").length;
   if (!mafia) g.winner = "Town";
-  else if (mafia * 2 >= living.length) g.winner = "Mafia";
-}
-function investigateOrResolve(g: Game, now: number) {
-  if (alive(g).some((p) => p.role === "Police")) enter(g, "Police", 30, now);
-  else resolve(g, false, now);
+  else if (living.every((p) => p.role === "Mafia")) g.winner = "Mafia";
 }
 function advance(g: Game, now: number) {
   switch (g.phase) {
-    case "Briefing":
-      nextNight(g, now);
-      break;
-    case "Nightfall":
-      enter(g, "Mafia", 60, now);
-      break;
-    case "Mafia":
-      g.attack = leader(g);
-      if (alive(g).some((p) => p.role === "Healer"))
-        enter(g, "Healer", 30, now);
-      else investigateOrResolve(g, now);
-      break;
-    case "Healer":
-      g.save = leader(g);
-      investigateOrResolve(g, now);
-      break;
-    case "Police":
+    case "Night":
       resolve(g, false, now);
       break;
     case "Dawn":
@@ -243,7 +229,7 @@ export function move(g: Game, id: string, a: Action, now = Date.now()) {
           "At least four players are required.",
         );
         assign(g);
-        enter(g, "Briefing", 25, now);
+        nextNight(g, now);
       } else if (a.type === "count") {
         requireMove(
           a.n !== undefined &&
@@ -276,8 +262,6 @@ export function move(g: Game, id: string, a: Action, now = Date.now()) {
         voting: g.voting,
         rev: g.rev + 1,
         winner: undefined,
-        attack: undefined,
-        save: undefined,
       });
     } else {
       requireMove(
@@ -289,35 +273,21 @@ export function move(g: Game, id: string, a: Action, now = Date.now()) {
     return;
   }
   requireMove(p?.live && actors(g).includes(p));
-  if (a.type === "chat") {
-    requireMove(
-      g.phase === "Mafia" &&
-        typeof a.text === "string" &&
-        a.text.trim() &&
-        a.text.length <= 160,
-    );
-    g.chat.push({ name: p.name, text: a.text.trim() });
-    g.chat = g.chat.slice(-24);
-    return;
-  }
-  requireMove(!g.choices[p.id], "Your choice is locked.");
-  if (g.phase === "Briefing") {
-    requireMove(a.type === "ready");
-    g.choices[p.id] = p.id;
-  } else {
-    const target = g.players.find((x) => x.id === a.target);
-    requireMove(a.type === "choose" && target && validTarget(g, p, target));
-    g.choices[p.id] = target.id;
-    if (g.phase === "Police")
-      p.intel =
-        "Night " +
-        g.round +
-        " · " +
-        target.name +
-        " is " +
-        (target.role === "Mafia" ? "Mafia." : "not Mafia.");
-  }
-  if (actors(g).every((x) => g.choices[x.id])) advance(g, now);
+  const mafiaCanRevise = g.phase === "Night" && p.role === "Mafia";
+  requireMove(!g.choices[p.id] || mafiaCanRevise, "Your choice is locked.");
+  const target = g.players.find((x) => x.id === a.target);
+  requireMove(a.type === "choose" && target && validTarget(g, p, target));
+  g.choices[p.id] = target.id;
+  if (g.phase === "Night" && p.role === "Police")
+    p.intel =
+      "Night " +
+      g.round +
+      " · " +
+      target.name +
+      " is " +
+      (target.role === "Mafia" ? "Mafia." : "not Mafia.");
+  if (g.phase === "Voting" && actors(g).every((x) => g.choices[x.id]))
+    advance(g, now);
 }
 export function view(
   g: Game,
@@ -344,13 +314,15 @@ export function view(
   } = g;
   const active = !!me && actors(g).includes(me),
     mafia = me?.live && me.role === "Mafia";
-  const showTeam = phase === "Mafia" && (host || mafia);
+  const showTeam = phase === "Night" && (host || mafia);
   const totals =
-    phase === "Voting" || showTeam
+    phase === "Voting"
       ? tally(g)
-      : phase === "Verdict"
-        ? g.lastTally
-        : {};
+      : showTeam
+        ? tally(g, ["Mafia"])
+        : phase === "Verdict"
+          ? g.lastTally
+          : {};
   const publicRole = phase === "Final";
   return {
     id,
@@ -374,16 +346,20 @@ export function view(
     dead: !!me && !me.live,
     active,
     locked: !!g.choices[id],
-    chat: showTeam ? g.chat : undefined,
-    canChat: !!mafia && phase === "Mafia" && actors(g).length > 1,
     progress:
-      host || active || phase === "Voting" || phase === "Briefing"
-        ? Object.keys(g.choices).length
-        : undefined,
+      phase === "Night" && (host || mafia)
+        ? g.players.filter(
+            (p) => p.live && p.role === "Mafia" && g.choices[p.id],
+          ).length
+        : phase === "Voting" && (host || active)
+          ? Object.keys(g.choices).length
+          : undefined,
     required:
-      host || active || phase === "Voting" || phase === "Briefing"
-        ? actors(g).length
-        : undefined,
+      phase === "Night" && (host || mafia)
+        ? g.players.filter((p) => p.live && p.role === "Mafia").length
+        : phase === "Voting" && (host || active)
+          ? actors(g).length
+          : undefined,
     players: g.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -397,7 +373,11 @@ export function view(
         (!p.live && p.id === victim && phase === "Verdict")
           ? p.role
           : undefined,
-      target: !!me && active && !g.choices[id] && validTarget(g, me, p),
+      target:
+        !!me &&
+        active &&
+        (!g.choices[id] || (phase === "Night" && mafia)) &&
+        validTarget(g, me, p),
       votes: totals[p.id] ?? 0,
       choice: host || showTeam || me === p ? g.choices[p.id] : undefined,
       intel: host ? p.intel : undefined,

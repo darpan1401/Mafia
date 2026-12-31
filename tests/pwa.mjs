@@ -107,9 +107,9 @@ try {
   await p.getByText("Resume host room").click();
   await check("lobby");
   move(g, "host", { type: "start", rev: g.rev });
-  g.phase = "Mafia";
+  g.phase = "Night";
   g.round = 1;
-  g.until = Date.now() + 60000;
+  g.until = Date.now() + 10000;
   await p.evaluate(
     (g) => localStorage.setItem("mafia:game", JSON.stringify(g)),
     g,

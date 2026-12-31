@@ -14,10 +14,16 @@ async function open(n, link = base) {
   });
   await p.addInitScript(() => {
     window.cues = [];
+    window.sirens = 0;
     const original = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       window.cues.push(Math.round(this.buffer.duration));
       return original.apply(this, args);
+    };
+    const oscillatorStart = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.sirens++;
+      return oscillatorStart.apply(this, args);
     };
   });
   p.on("dialog", (d) => d.accept());
@@ -115,51 +121,60 @@ try {
       cop = byRole("Police")[0],
       doctor = byRole("Healer")[0],
       civ = byRole("Civilian")[0];
-    for (const p of players) {
-      await click(p, "Check my role");
-      await click(p, "Ready");
-    }
-    await h.getByText("Night falls").waitFor();
+    await h.getByText("Night operation").waitFor();
     await h.screenshot({ path: "/tmp/night.png" });
-    await h.getByText("Mafia, wake up").waitFor();
-    await Promise.all(
-      [h, ...players].map(async (p) =>
-        assert.deepEqual(await p.evaluate(() => window.cues), [5]),
-      ),
-    );
-    if (mafia.length > 1) {
-      const p = phone(mafia[0]);
-      await p.getByLabel("Mafia message").fill("Target confirmed");
-      await click(p, "Send");
-      await phone(mafia[1])
-        .getByText(/Target confirmed/)
-        .waitFor();
-      assert.equal(
-        await phone(civ)
-          .getByText(/Target confirmed/)
-          .count(),
-        0,
-      );
-    }
     const pick = (p, target) =>
       phone(p)
         .locator(".targets")
         .getByText(target.name, { exact: true })
         .click();
-    for (const m of mafia) await pick(m, civ);
-    await pick(doctor, doctor);
-    await pick(cop, mafia[0]);
-    await h.getByText("Daybreak", { exact: true }).waitFor();
+    await Promise.all([
+      ...mafia.map((m) => pick(m, civ)),
+      pick(doctor, doctor),
+      pick(cop, mafia[0]),
+    ]);
+    await Promise.all(
+      [h, ...players].map(async (p) => {
+        await p.waitForFunction(() => window.cues.includes(5));
+        await p.waitForFunction(() => window.sirens === 1);
+        assert.equal(
+          await p.locator("body").getAttribute("data-theme"),
+          "night",
+        );
+      }),
+    );
+    if (mafia.length > 1) {
+      assert.equal(
+        await phone(mafia[1])
+          .locator(".person")
+          .getByText("Selected " + civ.name)
+          .count(),
+        mafia.length,
+      );
+      assert.equal(
+        await phone(civ)
+          .getByText(/Selected /)
+          .count(),
+        0,
+      );
+    }
+    await h
+      .getByText("Daybreak", { exact: true })
+      .waitFor({ timeout: 15000 });
     for (const p of [h, ...players]) {
       await p.locator(".sweep").waitFor({ state: "attached" });
-      await p.waitForFunction(() => window.cues.includes(2));
+      await p.waitForFunction(
+        () => window.cues.filter((x) => x === 2).length === 1,
+      );
       assert.equal(
         await p.locator("body").getAttribute("data-theme"),
         p === phone(civ) ? "fallen" : "day",
       );
     }
     await phone(civ).screenshot({ path: "/tmp/out.png" });
-    await h.getByText("End discussion").waitFor({ timeout: 12000 });
+    await h
+      .getByRole("button", { name: "End discussion" })
+      .waitFor({ timeout: 20000 });
     await click(h, "End discussion");
     for (const seat of seats.filter((x) => x !== civ))
       await pick(seat, seat === mafia[0] ? doctor : mafia[0]);
@@ -172,7 +187,9 @@ try {
     await Promise.all(
       [h, ...players].map(async (p) => {
         await p.locator(".sweep").waitFor({ state: "attached" });
-        await p.waitForFunction(() => window.cues.length === 3);
+        await p.waitForFunction(
+          () => window.cues.filter((x) => x === 2).length === 2,
+        );
         assert.deepEqual(await p.evaluate(() => window.cues), [5, 2, 2]);
         assert.equal(
           await p.locator("body").getAttribute("data-theme"),
@@ -181,7 +198,7 @@ try {
       }),
     );
     if (mafia.length > 1) {
-      await h.getByText("Night falls").waitFor({ timeout: 12000 });
+      await h.getByText("Night operation").waitFor({ timeout: 12000 });
       await Promise.all(
         [h, ...players].map((p) =>
           p.waitForFunction(() => window.cues[3] === 5),
@@ -195,8 +212,17 @@ try {
   }
 } catch (e) {
   for (const c of browser.contexts())
-    for (const p of c.pages())
+    for (const p of c.pages()) {
       console.log((await p.locator("body").innerText()).slice(0, 400));
+      if (p.url().startsWith("file:"))
+        console.log(
+          "timer",
+          await p.evaluate(() => {
+            const g = JSON.parse(localStorage.getItem("mafia:game") || "null");
+            return g && { phase: g.phase, remaining: g.until - Date.now() };
+          }),
+        );
+    }
   throw e;
 } finally {
   await browser.close();
