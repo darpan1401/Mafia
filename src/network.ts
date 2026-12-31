@@ -297,6 +297,15 @@ export function session(update: (patch: State) => void) {
     current.on("error", (e) => {
       if (dead || peer !== current || !wantsOnline) return;
       connecting = false;
+      if (!host && !joined && e.type === "peer-unavailable") {
+        cancelJoin();
+        emit({
+          status: "Retry",
+          error:
+            "Wrong room code, or the host room is closed. Check the code with the host.",
+        });
+        return;
+      }
       if (host) {
         emit({
           cloud: current.open ? "Ready" : "Offline",
@@ -462,7 +471,7 @@ export function session(update: (patch: State) => void) {
           cancelJoin();
           fail("Room unavailable. Check the invitation and try again.");
         }
-      }, 60000);
+      }, 15000);
       online(false);
     },
     async offer() {
