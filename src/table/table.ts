@@ -15,7 +15,9 @@ const guide: Record<Role, string> = {
 };
 const title: Record<Phase, string> = {
   Lobby: "Lobby",
+  Intro: "Night begins in",
   Night: "Night operation",
+  Special: "Healer and Police",
   Dawn: "Daybreak",
   Discussion: "Discussion",
   Voting: "Town vote",
@@ -26,6 +28,8 @@ function instructions(t: Table) {
   if (t.dead && ["Night", "Voting", "Discussion"].includes(t.phase))
     return "Spectating · You can follow the game, but cannot act.";
   switch (t.phase) {
+    case "Intro":
+      return "Get ready. Night starts after the countdown.";
     case "Night":
       if (t.host)
         return "Ten seconds. Mafia target ticks are visible only to Mafia and the moderator.";
@@ -36,13 +40,20 @@ function instructions(t: Table) {
       if (t.role === "Police")
         return "Choose one other player to investigate during the ten-second night.";
       return "The night action is underway. Discussion starts after the outcome.";
+    case "Special":
+      if (t.role === "Healer") return "Five seconds: choose who to protect.";
+      if (t.role === "Police")
+        return "Five seconds: choose who to investigate.";
+      return t.host
+        ? "Healer and Police have five seconds to act."
+        : "Mafia has completed the hit. Healer and Police are acting now.";
     case "Dawn":
       return "The night outcome is shown to everyone. Discussion follows.";
     case "Discussion":
-      return "Share your suspicions. Who is hiding something?";
+      return "Share your suspicions. The host starts voting when discussion is done.";
     case "Voting":
       return t.host
-        ? "The poll closes automatically when all living players vote."
+        ? "The host ends voting when everyone has voted."
         : "Choose who to vote out. A tie means everyone stays.";
     case "Verdict":
       return "Voting is closed. The town has spoken.";
@@ -70,6 +81,18 @@ function Clock({ t }: { t: Table }) {
     },
     props: { time: { className: left <= 10 ? "urgent" : "" } },
   });
+}
+function Countdown({ t }: { t: Table }) {
+  const [left, setLeft] = useState(() => Math.ceil((t.until - t.now) / 1000));
+  useEffect(() => {
+    const end = performance.now() + t.until - t.now;
+    const timer = setInterval(
+      () => setLeft(Math.max(0, Math.ceil((end - performance.now()) / 1000))),
+      100,
+    );
+    return () => clearInterval(timer);
+  }, [t]);
+  return String(left);
 }
 const nameOf = (t: Table, id?: string) =>
   t.players.find((p) => p.id === id)?.name;
@@ -204,6 +227,7 @@ export function TableScreen({ table: t, act, net, run, cloud }: Props) {
   const mine = players.find((p) => p.id === t.id);
   return render("table", {
     show: {
+      countdown: phase === "Intro",
       started,
       dead: t.dead,
       empty: !players.length,
@@ -219,6 +243,7 @@ export function TableScreen({ table: t, act, net, run, cloud }: Props) {
       reconnect: started && host,
     },
     slots: {
+      countdown: h(Countdown, { t }),
       sweep: t.victim && t.now - t.since < 3200 && render("sweep", {}, t.since),
       name: host ? "Moderator" : mine?.name,
       code: t.code,
@@ -241,7 +266,7 @@ export function TableScreen({ table: t, act, net, run, cloud }: Props) {
           : "Choice saved · " + nameOf(t, mine?.choice),
       progress: t.progress + " / " + t.required + " Mafia ticks",
       targets: choices,
-      close: poll ? "Close voting now" : "End discussion",
+      close: poll ? "End voting" : "Start voting",
       votesTitle: poll ? "Live votes" : "Final vote count",
       votes,
       log: t.log.map((text, i) => render("news", { slots: { text } }, i)),

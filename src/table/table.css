@@ -229,6 +229,33 @@ body[data-theme="night"]::before {
   overflow: hidden;
   animation: veil 3s ease-out forwards;
 }
+.countdown {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #080713d9;
+}
+.countdown span {
+  color: #fff2dc;
+  font:
+    800 clamp(100px, 28vw, 280px) / 1 Royal,
+    serif;
+  text-shadow: 0 0 50px #ef334a;
+  animation: countdown-pop 1s ease-in-out infinite alternate;
+}
+@keyframes countdown-pop {
+  from {
+    transform: scale(0.48);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
 .sweep:before {
   content: "";
   position: absolute;

@@ -120,7 +120,11 @@ function App() {
       },
       exit: () => {
         if (confirm("Leave this room? You can resume from this browser.")) {
-          net.stop();
+          if (table?.id === "host") net.endRoom();
+          else if (table) {
+            void net.act({ type: "leave", rev: table.rev });
+            net.stop();
+          } else net.stop();
           location.hash = "";
           location.reload();
         }

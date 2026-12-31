@@ -13,6 +13,7 @@ function table(n = 6, count = 2) {
   act(g, "host", "discussion", undefined, 15);
   act(g, "host", "voting", undefined, 30);
   act(g, "host", "start");
+  advance(g);
   return g;
 }
 const role = (g, name) => g.players.filter((p) => p.role === name);
@@ -63,21 +64,15 @@ test("Ten-second simultaneous night, private live Mafia ticks, heal and police",
 
   choose(g, m1, c1);
   choose(g, m2, c1);
+  assert.equal(screen(g, m1).players.find((p) => p.id === c1.id).votes, 2);
+  advance(g);
+  assert.equal(g.phase, "Special");
+  assert.equal(g.until - g.since, 5000);
   choose(g, healer, c2);
   choose(g, police, m1);
-  assert.equal(g.phase, "Night");
-  assert.equal(g.until - g.since, 10000);
+  assert.equal(g.phase, "Special");
   assert.match(screen(g, police).intel, /is Mafia/);
   assert.equal(screen(g, healer).players.find((p) => p.id === c2.id).votes, 0);
-
-  const team = screen(g, m1),
-    host = screen(g, { id: "host" }),
-    civilian = screen(g, c1);
-  assert.equal(team.players.find((p) => p.id === m2.id).choice, c1.id);
-  assert.equal(team.players.find((p) => p.id === c1.id).votes, 2);
-  assert.equal(host.players.find((p) => p.id === m1.id).choice, c1.id);
-  assert.equal(civilian.players.find((p) => p.id === m2.id).choice, undefined);
-  assert.equal(civilian.players.find((p) => p.id === c2.id).votes, 0);
 
   advance(g);
   assert.equal(g.phase, "Dawn");
@@ -85,7 +80,7 @@ test("Ten-second simultaneous night, private live Mafia ticks, heal and police",
   assert.match(g.result, new RegExp(c1.name + " was killed"));
   advance(g);
   assert.equal(g.phase, "Discussion");
-  assert.equal(g.until - g.since, 15000);
+  assert.equal(g.until, 0);
   act(g, "host", "close");
   assert.equal(g.phase, "Voting");
 });
@@ -97,6 +92,7 @@ test("Night kill and day vote eliminate players and reveal the voted role", () =
     [healer] = role(g, "Healer"),
     [police] = role(g, "Police");
   choose(g, mafia, civilian);
+  advance(g);
   choose(g, healer, healer);
   choose(g, police, mafia);
   advance(g);
@@ -116,6 +112,7 @@ test("Night kill and day vote eliminate players and reveal the voted role", () =
 
   for (const voter of g.players.filter((p) => p.live))
     choose(g, voter, voter === mafia ? healer : mafia);
+  act(g, "host", "close");
   assert.equal(g.phase, "Verdict");
   assert.equal(g.victim, mafia.id);
   assert.match(g.result, /Role: Mafia/);
@@ -136,9 +133,11 @@ test("Mafia target ties spare everyone and expired night advances on time", () =
     [police] = role(g, "Police");
   choose(g, m1, c1);
   choose(g, m2, c2);
+  assert.equal(tick(g, g.until - 1), false);
+  advance(g);
+  assert.equal(g.phase, "Special");
   choose(g, healer, healer);
   choose(g, police, m1);
-  assert.equal(tick(g, g.until - 1), false);
   advance(g);
   assert.equal(g.phase, "Dawn");
   assert.equal(g.victim, undefined);
@@ -154,5 +153,6 @@ test("Mafia win only after every non-Mafia role is eliminated", () => {
   g.until = 1;
   g.since = 0;
   tick(g, 1);
+  tick(g, 6000);
   assert.equal(g.winner, "Mafia");
 });

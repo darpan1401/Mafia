@@ -128,11 +128,7 @@ try {
         .locator(".targets")
         .getByText(target.name, { exact: true })
         .click();
-    await Promise.all([
-      ...mafia.map((m) => pick(m, civ)),
-      pick(doctor, doctor),
-      pick(cop, mafia[0]),
-    ]);
+    await Promise.all(mafia.map((m) => pick(m, civ)));
     await Promise.all(
       [h, ...players].map(async (p) => {
         await p.waitForFunction(() => window.cues.includes(5));
@@ -159,8 +155,10 @@ try {
       );
     }
     await h
-      .getByText("Daybreak", { exact: true })
+      .getByText("Healer and Police", { exact: true })
       .waitFor({ timeout: 15000 });
+    await Promise.all([pick(doctor, doctor), pick(cop, mafia[0])]);
+    await h.getByText("Daybreak", { exact: true }).waitFor({ timeout: 15000 });
     for (const p of [h, ...players]) {
       await p.locator(".sweep").waitFor({ state: "attached" });
       await p.waitForFunction(
@@ -173,11 +171,12 @@ try {
     }
     await phone(civ).screenshot({ path: "/tmp/out.png" });
     await h
-      .getByRole("button", { name: "End discussion" })
+      .getByRole("button", { name: "Start voting" })
       .waitFor({ timeout: 20000 });
-    await click(h, "End discussion");
+    await click(h, "Start voting");
     for (const seat of seats.filter((x) => x !== civ))
       await pick(seat, seat === mafia[0] ? doctor : mafia[0]);
+    await click(h, "End voting");
     await h.getByText("The verdict").waitFor();
     await h
       .locator(".report")

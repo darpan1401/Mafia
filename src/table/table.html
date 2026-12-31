@@ -1,4 +1,7 @@
 <template id="table">
+  <div class="countdown" data-show="countdown" aria-live="assertive">
+    <span><slot name="countdown"></slot></span>
+  </div>
   <slot name="sweep"></slot>
   <div class="spread meta">
     <label><slot name="name"></slot> · <slot name="code"></slot></label>

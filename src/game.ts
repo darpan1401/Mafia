@@ -1,6 +1,14 @@
 export type Role = "Civilian" | "Mafia" | "Healer" | "Police";
 export type Phase =
-  "Lobby" | "Night" | "Dawn" | "Discussion" | "Voting" | "Verdict" | "Final";
+  | "Lobby"
+  | "Intro"
+  | "Night"
+  | "Special"
+  | "Dawn"
+  | "Discussion"
+  | "Voting"
+  | "Verdict"
+  | "Final";
 type Player = {
   id: string;
   key: string;
@@ -23,6 +31,7 @@ export interface Game {
   until: number;
   since: number;
   choices: Record<string, string>;
+  attack?: string;
   log: string[];
   result: string;
   victim?: string;
@@ -36,6 +45,7 @@ export interface Action {
     | "voting"
     | "start"
     | "choose"
+    | "leave"
     | "close"
     | "again"
     | "remove";
@@ -110,13 +120,13 @@ function actors(g: Game) {
   return alive(g).filter(
     (p) =>
       g.phase === "Voting" ||
-      (g.phase === "Night" &&
-        (p.role === "Mafia" || p.role === "Healer" || p.role === "Police")),
+      (g.phase === "Night" && p.role === "Mafia") ||
+      (g.phase === "Special" && (p.role === "Healer" || p.role === "Police")),
   );
 }
 function validTarget(g: Game, p: Player, t: Player) {
   if (!t.live) return false;
-  if (g.phase === "Night") {
+  if (g.phase === "Night" || g.phase === "Special") {
     if (p.role === "Healer") return true;
     if (p.role === "Mafia") return t.role !== "Mafia";
     return p.role === "Police" && t.id !== p.id;
@@ -149,7 +159,7 @@ function enter(g: Game, phase: Phase, seconds: number, now: number) {
 }
 function nextNight(g: Game, now: number) {
   g.round++;
-  enter(g, "Night", 10, now);
+  enter(g, "Intro", 5, now);
 }
 function resolve(g: Game, day: boolean, now: number) {
   const livingMafia = g.players.filter((p) => p.live && p.role === "Mafia");
@@ -161,13 +171,14 @@ function resolve(g: Game, day: boolean, now: number) {
     mafiaTargets.every((id) => id === mafiaTargets[0])
       ? mafiaTargets[0]
       : undefined;
+  if (day) g.attack = undefined;
   const healer = day
     ? undefined
     : g.players.find((p) => p.live && p.role === "Healer");
   const id = day
     ? leader(g)
-    : attack !== g.choices[healer?.id ?? ""]
-      ? attack
+    : g.attack !== g.choices[healer?.id ?? ""]
+      ? g.attack
       : undefined;
   const victim = g.players.find((p) => p.id === id);
   if (day) g.lastTally = tally(g);
@@ -191,17 +202,31 @@ function resolve(g: Game, day: boolean, now: number) {
 }
 function advance(g: Game, now: number) {
   switch (g.phase) {
+    case "Intro":
+      enter(g, "Night", 10, now);
+      break;
     case "Night":
+      {
+        const mafia = g.players.filter((p) => p.live && p.role === "Mafia");
+        const picks = mafia.map((p) => g.choices[p.id]).filter(Boolean);
+        g.attack =
+          picks.length === mafia.length && picks.every((x) => x === picks[0])
+            ? picks[0]
+            : undefined;
+      }
+      enter(g, "Special", 5, now);
+      break;
+    case "Special":
       resolve(g, false, now);
       break;
     case "Dawn":
     case "Verdict":
       if (g.winner) enter(g, "Final", 0, now);
-      else if (g.phase === "Dawn") enter(g, "Discussion", g.discussion, now);
+      else if (g.phase === "Dawn") enter(g, "Discussion", 0, now);
       else nextNight(g, now);
       break;
     case "Discussion":
-      enter(g, "Voting", g.voting, now);
+      enter(g, "Voting", 0, now);
       break;
     case "Voting":
       resolve(g, true, now);
@@ -268,7 +293,21 @@ export function move(g: Game, id: string, a: Action, now = Date.now()) {
         a.type === "close" &&
           (g.phase === "Discussion" || g.phase === "Voting"),
       );
-      advance(g, now);
+      if (g.phase === "Discussion") enter(g, "Voting", 0, now);
+      else resolve(g, true, now);
+    }
+    return;
+  }
+  if (a.type === "leave") {
+    requireMove(p, "Seat removed.");
+    p.live = false;
+    const living = alive(g);
+    if (g.phase !== "Lobby" && living.length < 4) {
+      g.winner = "Town";
+      enter(g, "Final", 0, now);
+    } else if (g.phase !== "Lobby" && !living.some((x) => x.role === "Mafia")) {
+      g.winner = "Town";
+      enter(g, "Final", 0, now);
     }
     return;
   }
@@ -278,7 +317,7 @@ export function move(g: Game, id: string, a: Action, now = Date.now()) {
   const target = g.players.find((x) => x.id === a.target);
   requireMove(a.type === "choose" && target && validTarget(g, p, target));
   g.choices[p.id] = target.id;
-  if (g.phase === "Night" && p.role === "Police")
+  if (g.phase === "Special" && p.role === "Police")
     p.intel =
       "Night " +
       g.round +
@@ -286,8 +325,6 @@ export function move(g: Game, id: string, a: Action, now = Date.now()) {
       target.name +
       " is " +
       (target.role === "Mafia" ? "Mafia." : "not Mafia.");
-  if (g.phase === "Voting" && actors(g).every((x) => g.choices[x.id]))
-    advance(g, now);
 }
 export function view(
   g: Game,
