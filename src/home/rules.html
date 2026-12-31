@@ -1,36 +1,43 @@
-<template id="rules"
-  ><details>
+<template id="rules">
+  <details>
     <summary><slot name="book"></slot> How to play</summary>
     <p>
-      Host room link share kare. Players link kholkar naam daalein aur Join room
-      dabayein. Offline pairing ke liye same Wi-Fi use karo. Host moderator hai,
-      player nahi. Host ki screen secret rakho. Host tab open aur awake rakho.
+      <b>Join the game.</b> Open the host’s link, enter your name and tap
+      <b>Join room</b>. To pair offline, connect to the same Wi-Fi network.
+      The host moderates the game and can see every role. Keep the host’s
+      screen private, the tab open and the device awake.
     </p>
     <p>
-      <b>Civilians</b> • Vault bharo ya saare traitors ko vote out karo.
-      <b>Traitors</b> • Vault rok kar civilians ki ginti ke barabar aa jao.
-      Traitors apni team dekh sakte hain.
+      <b>Civilians</b> win by filling the vault or voting out every traitor.
+      <b>Traitors</b> win when they equal or outnumber the remaining civilians.
+      Traitors can see who else is on their team.
     </p>
     <p>
-      Har round sabki ek turn, random order. 3 cards milte hain. Ek draw karo,
-      phir 4 mein se ek play karo ya face down discard karo. Event sabko
-      dikhega, phir dobara draw hoga. Discards reshuffle automatically.
+      <b>On your turn,</b> draw a fourth card. Play one card for its effect
+      or discard it face down. Keep the other three. If you draw an event,
+      everyone sees it. Tap <b>Continue &amp; draw</b> to draw again.
+      Turn order changes each round. When the deck runs out, the game
+      reshuffles the discard pile.
     </p>
     <slot name="cards"></slot>
     <p>
-      Round ke baad discuss karo. Council mein sab secret vote do. Highest votes
-      wala out. Tie hua toh koi out nahi. Night mein traitors civilians par
-      secret vote karte hain. Same tie rule. Ward aur Echo ek round ke liye
-      hain, stack nahi hote.
+      <b>Council.</b> After everyone takes a turn, discuss your suspicions.
+      Each remaining player votes in secret. The player with the most votes
+      is out and their role is revealed.
     </p>
     <p>
-      Out players sirf dekhen. Missing player? Host turn handle kar sakta hai
-      aur current votes par ballot close kar sakta hai. Reload par same browser
-      se reconnect karo.
+      <b>Night.</b> Traitors secretly vote for a civilian to attack. A Ward
+      can block the attack. A tie at Council or at night means nobody is out.
+      Ward and Echo last one round. Playing the same effect twice gives no
+      extra benefit.
     </p>
-  </details></template
->
-<template id="rule"
-  ><p>
-    <b><slot name="name"></slot></b> • <slot name="description"></slot></p
-></template>
+    <p>
+      Eliminated players can watch the rest of the game. If a player disconnects,
+      the host can take their turn or close voting early using the votes already
+      cast. Rejoin from the same browser to recover your seat.
+    </p>
+  </details>
+</template>
+<template id="rule">
+  <p><b><slot name="name"></slot></b> • <slot name="description"></slot></p>
+</template>

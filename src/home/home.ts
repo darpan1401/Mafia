@@ -61,7 +61,7 @@ export function Home({
   }, []);
   const valid = (fn: () => void) => () =>
     run(() => {
-      if (!name.trim()) throw Error("Pehle apna naam daalo.");
+      if (!name.trim()) throw Error("Enter your name to continue.");
       fn();
     });
   const busy = state.status === "Connecting…" && !state.error;
@@ -70,7 +70,7 @@ export function Home({
       name: h(TextInput, {
         value: name,
         onChangeText: setName,
-        placeholder: "Apna naam likho",
+        placeholder: "Enter your name",
         maxLength: 18,
         dataSet: { name: "player" },
       }),
