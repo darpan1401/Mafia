@@ -27,8 +27,10 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   const cdp = await p.context().newCDPSession(p);
   await p.goto(site);
-  await p.getByRole("button", { name: "How to play" }).click();
-  await p.getByRole("dialog", { name: "How to play" }).waitFor();
+  const rules = p.getByRole("dialog", { name: "How to play" });
+  await rules.waitFor();
+  const box = await p.locator(".rules-modal > details").boundingBox();
+  assert.ok(box.width >= 0.8 * 390 && box.height >= 0.7 * 844);
   await p.getByRole("button", { name: "Close rules" }).click();
   assert.equal(await p.getByRole("dialog").count(), 0);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
@@ -104,6 +106,7 @@ try {
   });
   await p.evaluate(() => sessionStorage.setItem("testInstalled", "yes"));
   await p.reload();
+  await p.getByRole("button", { name: "Close rules" }).click();
   await p.getByText("Host a game").waitFor();
   assert.equal(await p.getByText("Install app", { exact: true }).count(), 0);
   await p.evaluate(() => sessionStorage.removeItem("testInstalled"));
@@ -128,6 +131,7 @@ try {
   );
   await p.evaluate(() => sessionStorage.removeItem("mafia-host"));
   await p.reload();
+  await p.getByRole("button", { name: "Close rules" }).click();
   await p.getByText("Resume host room").click();
   await check("turn");
   assert.deepEqual(errors, []);

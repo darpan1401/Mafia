@@ -13,7 +13,7 @@ function App() {
   const fullscreen = display.expanded ? "Exit full screen" : "Full screen";
 
   const [state, update] = useState<State>({});
-  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(true);
   const [name, setName] = useState(get("name") || "");
   const patch = (x: State) => update((s) => ({ ...s, ...x }));
   const [net] = useState(() => session(patch));
