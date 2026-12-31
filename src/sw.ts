@@ -15,7 +15,12 @@ const files = [
   "./apple-touch-icon.png",
 ];
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(key).then((cache) => cache.addAll(files)));
+  event.waitUntil(
+    caches
+      .open(key)
+      .then((cache) => cache.addAll(files))
+      .then(() => self.skipWaiting()),
+  );
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -31,7 +36,8 @@ self.addEventListener("activate", (event) => {
             )
             .map((k) => caches.delete(k)),
         ),
-      ),
+      )
+      .then(() => self.clients.claim()),
   );
 });
 self.addEventListener("fetch", (event) => {
